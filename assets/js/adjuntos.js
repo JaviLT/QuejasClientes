@@ -46,10 +46,11 @@ export function esImagenAdjunto(tipoMime, nombre) {
 }
 
 /** Sube cada archivo a Storage (bucket adjuntos-quejas) y registra su referencia en queja_adjuntos.
+ * `comentarios` (opcional) va en el mismo orden que `archivos`: el comentario que la persona escribió sobre cada uno.
  * Devuelve la lista de nombres de archivo que no se pudieron subir (si alguno falla). */
-export async function subirAdjuntos(quejaId, archivos) {
+export async function subirAdjuntos(quejaId, archivos, comentarios = []) {
   const fallos = [];
-  for (const archivo of archivos) {
+  for (const [indice, archivo] of archivos.entries()) {
     const nombreSaneado = archivo.name.replace(/[^\w.\-]+/g, '_');
     const ruta = `${quejaId}/${Date.now()}-${nombreSaneado}`;
     const { error: errorSubida } = await supabase.storage.from('adjuntos-quejas').upload(ruta, archivo);
@@ -64,6 +65,7 @@ export async function subirAdjuntos(quejaId, archivos) {
       ruta_storage: ruta,
       tipo_mime: archivo.type || null,
       tamanio_bytes: archivo.size,
+      comentario: (comentarios[indice] || '').trim().slice(0, 500) || null,
     });
     if (errorFila) {
       console.error(errorFila);

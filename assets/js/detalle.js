@@ -60,7 +60,7 @@ export async function obtenerDatosQueja(id) {
     supabase.from('tempos').select('*').eq('queja_id', id).order('creado_en', { ascending: true }),
     supabase.from('dictamenes').select('*').eq('queja_id', id).maybeSingle(),
     supabase.from('recolecciones').select('folio, generado_en, enviado_en, cantidad, lote_rechazo, lotes, codigo').eq('queja_id', id).maybeSingle(),
-    supabase.from('queja_adjuntos').select('id, nombre_archivo, ruta_storage, tipo_mime, tamanio_bytes').eq('queja_id', id).order('subido_en', { ascending: true }),
+    supabase.from('queja_adjuntos').select('id, nombre_archivo, ruta_storage, tipo_mime, tamanio_bytes, comentario').eq('queja_id', id).order('subido_en', { ascending: true }),
   ]);
 
   if (errQ || !q) {
@@ -111,7 +111,7 @@ export function construirContenidoDetalle(datos) {
       ${dictamenes.descripcion_problema ? `<p><strong>Descripción del problema:</strong> ${escaparHtml(dictamenes.descripcion_problema)}</p>` : ''}
       ${dictamenes.identificacion_causa_raiz ? `<p><strong>Causa raíz:</strong> ${escaparHtml(dictamenes.identificacion_causa_raiz)}</p>` : ''}
       ${equipo.length ? `<p><strong>Equipo multidisciplinario:</strong> ${equipo.map((e) => escaparHtml(e.nombre) + (e.puesto ? ' (' + escaparHtml(e.puesto) + ')' : '')).join(', ')}</p>` : ''}
-      ${medidas.length ? `<p><strong>Medidas de contención/preventivas:</strong></p><ul>${medidas.map((m) => `<li>${escaparHtml(m.medida)}${m.responsable ? ' — ' + escaparHtml(m.responsable) : ''}${m.fecha ? ' (' + escaparHtml(m.fecha) + ')' : ''}</li>`).join('')}</ul>` : ''}
+      ${medidas.length ? `<p><strong>Medidas de contención/preventivas:</strong></p><ul>${medidas.map((m) => `<li>${escaparHtml(m.medida)}${m.responsable ? ' — ' + escaparHtml(m.responsable) : ''}${m.fecha ? ' (' + escaparHtml(m.fecha) + ')' : ''}${m.sin_fecha ? ' (sin fecha' + (m.comentario_fecha ? ': ' + escaparHtml(m.comentario_fecha) : '') + ')' : ''}</li>`).join('')}</ul>` : ''}
       ${dictamenes.comentarios_medidas ? `<p><strong>Comentarios de las medidas:</strong> ${escaparHtml(dictamenes.comentarios_medidas)}</p>` : ''}
       ${dictamenes.conclusion ? `<p><strong>Conclusión:</strong> ${escaparHtml(dictamenes.conclusion)}</p>` : ''}
     </div>` : '';
@@ -132,6 +132,7 @@ export function construirContenidoDetalle(datos) {
             <div class="zx-adjunto-info">
               <span class="zx-adjunto-nombre" title="${escaparHtml(a.nombre_archivo)}">${escaparHtml(a.nombre_archivo)}</span>
               ${a.tamanio_bytes ? `<span class="zx-lt-meta">${formatoTamano(a.tamanio_bytes)}</span>` : ''}
+              ${a.comentario ? `<span class="zx-adjunto-comentario">${escaparHtml(a.comentario)}</span>` : ''}
             </div>
             <button type="button" class="zx-btn zx-btn-secundario zx-btn-sm" data-descargar-adjunto="${escaparHtml(a.ruta_storage)}" data-nombre-adjunto="${escaparHtml(a.nombre_archivo)}">Descargar</button>
           </div>`;
@@ -163,6 +164,7 @@ export function construirContenidoDetalle(datos) {
       ${dato('Lote', q.lote)}
       ${dato('Factura', q.factura)}
       ${dato('ID\'s', q.ids)}
+      ${q.folio_cliente ? dato('Folio de cliente', q.folio_cliente) : ''}
       ${dato('Prioridad', q.prioridad)}
       ${dato('Registrada por', q.profiles?.nombre_completo ? nombreVisible(q.profiles.nombre_completo) : '')}
       ${dato('Fecha de registro', formatoFecha(q.creada_en))}

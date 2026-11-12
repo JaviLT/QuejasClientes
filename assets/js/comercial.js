@@ -60,6 +60,7 @@ if (sesion) {
       factura: valorOTexto('factura'),
       lote: valorOTexto('lote'),
       ids: valorOTexto('ids'),
+      folio_cliente: valorOTexto('folio_cliente'), // folio propio del cliente; no toca el folio automático (Q-###)
       prioridad: prioridadTexto === '' ? null : Number(prioridadTexto),
       d2_quien: valorOTexto('d2_quien'),
       d2_que: valorOTexto('d2_que'),
@@ -85,7 +86,7 @@ if (sesion) {
     let avisoAdjuntos = '';
     if (archivos.length > 0) {
       btn.textContent = `Subiendo ${archivos.length} archivo(s)…`;
-      const fallos = await subirAdjuntos(data.id, archivos);
+      const fallos = await subirAdjuntos(data.id, archivos, selectorAdjuntos.obtenerComentarios());
       if (fallos.length > 0) {
         avisoAdjuntos = ` No se pudieron subir estos archivos: ${fallos.join(', ')}.`;
       }

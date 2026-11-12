@@ -23,6 +23,7 @@ export function crearSelectorArchivos({ contenedor, textoBoton = 'Elegir archivo
   contadorSelectores += 1;
   const idInput = `zx-selector-input-${contadorSelectores}`;
   let archivos = [];
+  let comentarios = []; // mismo orden que `archivos`: lo que se escribió sobre cada archivo
 
   contenedor.innerHTML = `
     <input type="file" id="${idInput}" class="zx-oculto" multiple />
@@ -52,6 +53,7 @@ export function crearSelectorArchivos({ contenedor, textoBoton = 'Elegir archivo
         continue;
       }
       archivos.push(archivo);
+      comentarios.push('');
     }
 
     // Limpia el input para que, si vuelves a abrir el explorador, el navegador no "recuerde"
@@ -76,18 +78,32 @@ export function crearSelectorArchivos({ contenedor, textoBoton = 'Elegir archivo
       return;
     }
     lista.innerHTML = archivos.map((archivo, indice) => `
-      <div class="zx-chip-adjunto">
-        <span class="zx-chip-icono" aria-hidden="true">${iconoParaArchivo(archivo.type, archivo.name)}</span>
-        <span class="zx-chip-nombre" title="${escaparHtml(archivo.name)}">${escaparHtml(archivo.name)}</span>
-        <span class="zx-chip-tamano">${formatoTamano(archivo.size)}</span>
-        <button type="button" class="zx-btn-quitar-fila" data-quitar-adjunto="${indice}" title="Quitar ${escaparHtml(archivo.name)}">✕</button>
+      <div class="zx-chip-adjunto zx-chip-con-comentario">
+        <div class="zx-chip-linea">
+          <span class="zx-chip-icono" aria-hidden="true">${iconoParaArchivo(archivo.type, archivo.name)}</span>
+          <span class="zx-chip-nombre" title="${escaparHtml(archivo.name)}">${escaparHtml(archivo.name)}</span>
+          <span class="zx-chip-tamano">${formatoTamano(archivo.size)}</span>
+          <button type="button" class="zx-btn-quitar-fila" data-quitar-adjunto="${indice}" title="Quitar ${escaparHtml(archivo.name)}">✕</button>
+        </div>
+        <input type="text" class="zx-chip-comentario" data-comentario-adjunto="${indice}" maxlength="500"
+          placeholder="Comentario sobre este archivo (opcional)" aria-label="Comentario sobre ${escaparHtml(archivo.name)}"
+          value="${escaparHtml(comentarios[indice] || '')}" />
       </div>
     `).join('');
+
+    // Lo que se escribe se guarda al momento, para no perderlo cuando la lista se vuelve a pintar
+    // (al agregar o quitar otro archivo).
+    lista.querySelectorAll('[data-comentario-adjunto]').forEach((campo) => {
+      campo.addEventListener('input', () => {
+        comentarios[Number(campo.getAttribute('data-comentario-adjunto'))] = campo.value;
+      });
+    });
 
     lista.querySelectorAll('[data-quitar-adjunto]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const indice = Number(btn.getAttribute('data-quitar-adjunto'));
         archivos.splice(indice, 1);
+        comentarios.splice(indice, 1);
         pintarLista();
         onCambio?.(archivos.slice());
       });
@@ -97,9 +113,12 @@ export function crearSelectorArchivos({ contenedor, textoBoton = 'Elegir archivo
   return {
     /** Lista actual de archivos elegidos (copia; no modifiques el arreglo devuelto). */
     obtenerArchivos: () => archivos.slice(),
+    /** Comentarios escritos sobre cada archivo, en el mismo orden que obtenerArchivos(). */
+    obtenerComentarios: () => comentarios.slice(),
     /** Vacía la selección (usar después de guardar con éxito, o al cerrar un modal). */
     limpiar: () => {
       archivos = [];
+      comentarios = [];
       errorEl.classList.add('zx-oculto');
       pintarLista();
     },

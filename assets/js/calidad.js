@@ -209,8 +209,13 @@ function filaMedida() {
     <div class="zx-subtabla-fila zx-subtabla-3" data-fila-medida>
       <input type="text" placeholder="Medida" data-medida-texto />
       <input type="text" placeholder="Responsable" data-medida-responsable />
-      <input type="date" data-medida-fecha />
+      <div class="zx-medida-fecha">
+        <input type="date" data-medida-fecha />
+        <label class="zx-sin-fecha"><input type="checkbox" data-medida-sinfecha /> Sin fecha</label>
+      </div>
       <button type="button" class="zx-btn-quitar-fila" data-quitar-fila title="Quitar">✕</button>
+      <textarea class="zx-textarea-inline zx-medida-comentario zx-oculto" data-medida-comentario-fecha maxlength="500"
+        placeholder="Comentarios (por ejemplo, por qué esta medida no lleva fecha)" aria-label="Comentarios de la medida sin fecha"></textarea>
     </div>`;
 }
 
@@ -312,6 +317,18 @@ function abrirModalDictamen(id, folio) {
   `;
 
   modal.querySelector('[data-cerrar]').addEventListener('click', cerrarModalDictamen);
+  // "Sin fecha": apaga el selector de fecha de esa medida y abre su cuadro de comentarios.
+  modal.addEventListener('change', (evento) => {
+    const caja = evento.target.closest?.('[data-medida-sinfecha]');
+    if (!caja) return;
+    const fila = caja.closest('[data-fila-medida]');
+    const fecha = fila.querySelector('[data-medida-fecha]');
+    const comentario = fila.querySelector('[data-medida-comentario-fecha]');
+    fecha.disabled = caja.checked;
+    if (caja.checked) fecha.value = '';
+    comentario.classList.toggle('zx-oculto', !caja.checked);
+    if (caja.checked) comentario.focus();
+  });
   activarSubtabla(modal, '[data-fila-equipo]', () => filaEquipo(), 'equipo');
   activarSubtabla(modal, '[data-fila-medida]', () => filaMedida(), 'medidas');
   const selectorAdjuntosDictamen = crearSelectorArchivos({
@@ -341,11 +358,16 @@ function abrirModalDictamen(id, folio) {
         puesto: f.querySelector('[data-equipo-puesto]').value.trim(),
       })).filter((e) => e.nombre);
 
-      const medidas = Array.from(modal.querySelectorAll('[data-fila-medida]')).map((f) => ({
-        medida: f.querySelector('[data-medida-texto]').value.trim(),
-        responsable: f.querySelector('[data-medida-responsable]').value.trim(),
-        fecha: f.querySelector('[data-medida-fecha]').value || null,
-      })).filter((m) => m.medida);
+      const medidas = Array.from(modal.querySelectorAll('[data-fila-medida]')).map((f) => {
+        const sinFecha = f.querySelector('[data-medida-sinfecha]').checked;
+        return {
+          medida: f.querySelector('[data-medida-texto]').value.trim(),
+          responsable: f.querySelector('[data-medida-responsable]').value.trim(),
+          fecha: sinFecha ? null : (f.querySelector('[data-medida-fecha]').value || null),
+          sin_fecha: sinFecha,
+          comentario_fecha: sinFecha ? f.querySelector('[data-medida-comentario-fecha]').value.trim() : null,
+        };
+      }).filter((m) => m.medida);
 
       const p_dictamen = {
         tipo_accion: modal.querySelector('[data-tipo-accion]:checked').value,
@@ -361,6 +383,7 @@ function abrirModalDictamen(id, folio) {
       };
 
       const archivosDictamen = selectorAdjuntosDictamen.obtenerArchivos();
+      const comentariosDictamen = selectorAdjuntosDictamen.obtenerComentarios();
       const ok = await llamarRpc(
         'queja_dictamen',
         { p_id: id, p_dictamen, p_aceptar: aceptar },
@@ -368,7 +391,7 @@ function abrirModalDictamen(id, folio) {
       );
       if (ok) {
         if (archivosDictamen.length > 0) {
-          const fallos = await subirAdjuntos(id, archivosDictamen);
+          const fallos = await subirAdjuntos(id, archivosDictamen, comentariosDictamen);
           if (fallos.length > 0) {
             mostrarMensaje(`Dictamen guardado, pero no se pudieron subir estos archivos: ${fallos.join(', ')}.`, false);
           }

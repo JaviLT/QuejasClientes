@@ -62,8 +62,11 @@ export async function exigirSesion(rolesPermitidos = null, pantalla = null) {
 }
 
 export async function cerrarSesion() {
+  // Las cuentas locales de prueba regresan a su propia página de acceso; el resto, a la pantalla de Microsoft.
+  const { data: { session } } = await supabase.auth.getSession();
+  const esLocal = (session?.user?.email || '').endsWith('@zx-procesos.local');
   await supabase.auth.signOut();
-  location.replace('login.html?salida=1'); // evita que la entrada directa a Microsoft la reabra sola
+  location.replace(esLocal ? 'login-pruebas.html' : 'login.html?salida=1'); // evita que la entrada directa a Microsoft la reabra sola
 }
 
 function mostrarBloqueo(mensaje) {

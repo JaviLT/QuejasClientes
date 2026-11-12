@@ -7,6 +7,7 @@ Front real (HTML/CSS/JS estático) conectado a Supabase, para registrar y dar se
 ```
 index.html              Redirige a login.html (se deja por si algo apunta a la raíz del sitio)
 login.html              Login con Microsoft (Entra ID)
+login-pruebas.html      Acceso de PRUEBAS con usuario local (comercial, calidad, cedis); sin enlace desde login.html, se abre escribiendo la dirección
 comercial.html           Mis quejas + botón "Nueva queja" (en la barra superior, abre un modal con adjuntos)
 calidad.html             Bandejas de Calidad (esperando muestra, dictamen, revisión…)
 cedis.html               Bandejas de CEDIS (espera de recolección con popup "Material recibido", envío a planta, notas de crédito) + botón "Folio sin queja" (en la barra superior)
@@ -25,7 +26,10 @@ assets/js/
   selector-archivos.js    Widget reutilizable "elegir archivos": botón + lista de chips con ícono y botón de quitar, permite ir agregando archivos en varias selecciones sin perder los anteriores — lo usan comercial.js (Nueva queja) y calidad.js (dictamen)
   pantallas.js (catálogo de pantallas), tiempos-quejas.js, roles.js, login.js, login-comun.js, comercial.js, calidad.js, cedis.js, admin.js, usuarios.js   Lógica de cada pantalla
 supabase/migrations/     Esquema completo de la base de datos (SQL)
-supabase/functions/admin-crear-usuario/   Edge Function para crear usuarios (usa la service_role key del lado del servidor)
+supabase/functions/admin-crear-usuario/   DESACTIVADA (responde 410): la app ya no crea usuarios locales
+supabase/functions/enviar-correos/        Edge Function que envía por Microsoft Graph los correos pendientes (ver SOLICITUD-CORREO.md)
+SOLICITUD-CORREO.md      Borrador de la solicitud a TI para el registro de la aplicación de correo (sin secretos)
+DESVIACIONES.md          Desviaciones del estándar de TI (D-01 backend de correo en Supabase, D-02 Supabase como base)
 ```
 
 Es un sitio 100% estático: no necesita build ni servidor propio. Se puede publicar tal cual en GitHub Pages, Netlify, Vercel o cualquier hosting de archivos estáticos.

@@ -1,42 +1,41 @@
+// Quejas de Clientes — acceso de PRUEBAS con usuario local (solo para validaciones).
+// Los usuarios locales (comercial, calidad, cedis) los crea el administrador de la base de datos; no existe
+// pantalla para crearlos desde la app. El usuario es el nombre corto ("calidad"); internamente es la cuenta
+// "<usuario>@zx-procesos.local", que nunca se muestra en pantalla.
 import { supabase } from './supabase-client.js';
 import { pintarPie } from './auth-guard.js';
 import { mostrarError, ocultarMensaje, redirigirSegunRol } from './login-comun.js';
 
 pintarPie();
 
-// Acceso con usuario y contraseña SOLO para cuentas de prueba (COMERCIAL, CALIDAD, CEDIS, ADMIN
-// creadas por un administrador). Supabase Auth necesita un correo, así que se construye aquí.
-const DOMINIO_INTERNO = 'zx-procesos.local';
-
-function construirCorreoInterno(usuario) {
-  const limpio = usuario.trim().toLowerCase().replace(/\s+/g, '');
-  return `${limpio}@${DOMINIO_INTERNO}`;
-}
-
-const form = document.getElementById('zx-form-login');
-const btnEntrar = document.getElementById('zx-btn-entrar');
-
-redirigirSegunRol();
+const form = document.getElementById('zx-form-local');
+const btn = document.getElementById('zx-btn-entrar');
+const DOMINIO_LOCAL = '@zx-procesos.local';
 
 form.addEventListener('submit', async (evento) => {
   evento.preventDefault();
   ocultarMensaje();
-  btnEntrar.disabled = true;
-  btnEntrar.textContent = 'Entrando…';
+  const usuario = document.getElementById('zx-usuario').value.trim().toLowerCase();
+  const clave = document.getElementById('zx-clave').value;
+  if (!usuario || !clave) return;
 
-  const usuario = document.getElementById('usuario').value;
-  const contrasena = document.getElementById('contrasena').value;
-
-  const { error } = await supabase.auth.signInWithPassword({
-    email: construirCorreoInterno(usuario),
-    password: contrasena,
-  });
-
+  btn.disabled = true;
+  btn.textContent = 'Entrando…';
+  // Solo se aceptan cuentas locales: este formulario no sirve para cuentas de Microsoft.
+  const correo = usuario.endsWith(DOMINIO_LOCAL) ? usuario : usuario.replace(/@.*$/, '') + DOMINIO_LOCAL;
+  const { error } = await supabase.auth.signInWithPassword({ email: correo, password: clave });
   if (error) {
+    btn.disabled = false;
+    btn.textContent = 'Entrar';
     mostrarError('Usuario o contraseña incorrectos.');
-  } else {
-    await redirigirSegunRol();
+    return;
   }
-  btnEntrar.disabled = false;
-  btnEntrar.textContent = 'Entrar';
+  const resultado = await redirigirSegunRol();
+  if (resultado !== 'ok') {
+    btn.disabled = false;
+    btn.textContent = 'Entrar';
+  }
 });
+
+// Si ya hay una sesión abierta, entra directo a su pantalla.
+redirigirSegunRol();

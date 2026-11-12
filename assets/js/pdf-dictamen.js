@@ -125,7 +125,7 @@ export async function exportarDictamenPdf(id) {
   const fotos = [];
   for (const a of adjuntos.filter((x) => esImagenAdjunto(x.tipo_mime, x.nombre_archivo))) {
     const f = await imagenParaPdf(a.ruta_storage);
-    if (f) fotos.push(f);
+    if (f) fotos.push({ ...f, comentario: (a.comentario || '').trim() });
   }
 
   const doc = new JsPDF({ unit: 'pt', format: 'letter' });
@@ -216,7 +216,7 @@ export async function exportarDictamenPdf(id) {
   // Información extra capturada en pasos anteriores (solo si tiene valor).
   const extras = [
     ['TIPO DE QUEJA:', q.catalogo_tipos_queja?.etiqueta || q.tipo_queja],
-    ['PEDIDO:', q.pedido], ['FACTURA:', q.factura], ["ID'S:", q.ids],
+    ['PEDIDO:', q.pedido], ['FACTURA:', q.factura], ["ID'S:", q.ids], ['FOLIO DE CLIENTE:', q.folio_cliente],
     ['PRIORIDAD:', q.prioridad],
     ['CANTIDAD:', d.cantidad],
     ['QUIÉN (D2):', q.d2_quien], ['QUÉ (D2):', q.d2_que], ['PORQUÉ (D2):', q.d2_porque],
@@ -278,6 +278,16 @@ export async function exportarDictamenPdf(id) {
     asegurar(20);
     doc.text(fotos.length === 1 ? 'Imagen 1. Fotografía de evidencia del cliente.' : `Imágenes 1 a ${fotos.length}. Fotografías de evidencia del cliente.`, (IZQ + DER) / 2, y + 4, { align: 'center' });
     y += 24;
+    // Comentarios que se escribieron sobre cada foto al adjuntarla.
+    fotos.forEach((f, i) => {
+      if (!f.comentario) return;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...NEGRO);
+      const lineas = doc.splitTextToSize(`Imagen ${i + 1}: ${limpiar(f.comentario)}`, ANCHO - 20);
+      asegurar(lineas.length * 11 + 6);
+      doc.text(lineas, IZQ + 10, y);
+      y += lineas.length * 11 + 4;
+    });
+    y += 8;
   }
 
   // ---------- 2. Identificación de la causa raíz ----------
@@ -341,13 +351,16 @@ export async function exportarDictamenPdf(id) {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
       const lm = doc.splitTextToSize(limpiar(m.medida), X_RESP - IZQ - 14);
       const lr = doc.splitTextToSize(limpiar(m.responsable || ''), X_FEC - X_RESP - 8);
-      const alto = Math.max(lm.length, lr.length) * 12 + 12;
+      // Medida sin fecha: en la columna de fecha dice "Sin fecha" y su comentario va debajo de la medida.
+      const lc = m.sin_fecha && m.comentario_fecha ? doc.splitTextToSize(`Sin fecha: ${limpiar(m.comentario_fecha)}`, X_RESP - IZQ - 14) : [];
+      const alto = Math.max(lm.length + lc.length, lr.length) * 12 + 12;
       if (y + alto > Y_FIN) { paginaNueva(); y += 8; encabezadoMedidas(); }
       doc.setFillColor(...FILA_MEDIDAS); doc.rect(IZQ, y, ANCHO, alto, 'F');
       doc.setTextColor(...NEGRO);
       doc.text(lm, IZQ + 6, y + 12);
       doc.text(lr, X_RESP, y + 12);
-      doc.text(fechaCorta(m.fecha, false), X_FEC + 22, y + 12);
+      if (lc.length) { doc.setFont('helvetica', 'italic'); doc.text(lc, IZQ + 6, y + 12 + lm.length * 12); doc.setFont('helvetica', 'normal'); }
+      doc.text(m.sin_fecha ? 'Sin fecha' : fechaCorta(m.fecha, false), X_FEC + 22, y + 12);
       y += alto;
     });
     doc.setDrawColor(...AZUL_TEXTO); doc.setLineWidth(0.8);
