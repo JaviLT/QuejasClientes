@@ -120,7 +120,7 @@ async function cargarQuejasCerradas() {
     fila.querySelector('[data-accion="eliminar"]').addEventListener('click', async (evento) => {
       const btn = evento.currentTarget;
       const folio = fila.querySelector('.zx-fila-folio').textContent;
-      if (!confirmarAccion(`¿Eliminar definitivamente ${folio}? Esta acción no se puede deshacer.`)) return;
+      if (!(await confirmarAccion(`¿Eliminar definitivamente ${folio}? Esta acción no se puede deshacer.`, { titulo: 'Eliminar queja', textoConfirmar: 'Eliminar', peligro: true }))) return;
       btn.disabled = true;
 
       // Igual que en admin.js: borrar primero los adjuntos del bucket de Storage, para no dejar

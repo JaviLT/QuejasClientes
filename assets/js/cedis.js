@@ -57,10 +57,12 @@ async function cargarEspera() {
     <div class="zx-fila">
       <div class="zx-fila-info">
         ${tituloQueja(q.folio, q.cliente)}
-        <span class="zx-fila-meta">${escaparHtml(q.tipo_queja || 'Sin tipo')}</span>
+        <div class="zx-fila-meta-acciones">
+          <span class="zx-fila-meta">${escaparHtml(q.tipo_queja || 'Sin tipo')}</span>
+          ${botonDetalle(q.id)}
+        </div>
       </div>
       <div class="zx-fila-acciones">
-        ${botonDetalle(q.id)}
         <button class="zx-btn zx-btn-secundario zx-btn-sm" data-id="${q.id}" data-accion="material-recibido">Material recibido (generar folio)</button>
       </div>
     </div>
@@ -158,7 +160,7 @@ function abrirModalMaterialRecibido(id, folio) {
       lotes.push({ lote, cantidad });
     }
     const resumen = lotes.map((l) => `${l.lote} (${l.cantidad})`).join(', ');
-    if (!confirmarAccion(`¿Confirmas que el material de ${folio} ya llegó (${resumen}) y quieres generar su folio de recolección?`)) return;
+    if (!(await confirmarAccion(`¿Confirmas que el material de ${folio} ya llegó (${resumen}) y quieres generar su folio de recolección?`))) return;
 
     const btnConfirmar = fondo.querySelector('[data-confirmar]');
     btnConfirmar.disabled = true;
@@ -218,7 +220,7 @@ function abrirModalSinQueja() {
       fondo.querySelector('[data-cantidad]').focus();
       return;
     }
-    if (!confirmarAccion('¿Confirmas generar un folio de recolección sin queja asociada?')) return;
+    if (!(await confirmarAccion('¿Confirmas generar un folio de recolección sin queja asociada?'))) return;
 
     const btn = fondo.querySelector('[data-confirmar]');
     btn.disabled = true;
@@ -272,7 +274,10 @@ async function cargarPendientesDeEnvio() {
     <div class="zx-fila">
       <div class="zx-fila-info">
         <span class="zx-fila-folio">${escaparHtml(r.folio)}</span>
-        <span class="zx-fila-meta">${r.quejas ? escaparHtml(r.quejas.folio) + ' · ' + escaparHtml(r.quejas.cliente) : 'Sin queja asociada'}${detalleMaterial(r)}</span>
+        <div class="zx-fila-meta-acciones">
+          <span class="zx-fila-meta">${r.quejas ? escaparHtml(r.quejas.folio) + ' · ' + escaparHtml(r.quejas.cliente) : 'Sin queja asociada'}${detalleMaterial(r)}</span>
+          ${r.queja_id ? botonDetalle(r.queja_id) : ''}
+        </div>
       </div>
       <div class="zx-fila-acciones">
         <button class="zx-btn zx-btn-secundario zx-btn-sm" data-id="${r.id}" data-accion="enviar">Enviar a planta</button>
@@ -283,7 +288,7 @@ async function cargarPendientesDeEnvio() {
   contenedor.querySelectorAll('[data-accion="enviar"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const folio = btn.closest('.zx-fila').querySelector('.zx-fila-folio').textContent;
-      if (!confirmarAccion(`¿Confirmas marcar el folio ${folio} como enviado a planta?`)) return;
+      if (!(await confirmarAccion(`¿Confirmas marcar el folio ${folio} como enviado a planta?`))) return;
       btn.disabled = true;
       const { error } = await supabase.rpc('recoleccion_enviar', { p_id: btn.getAttribute('data-id') });
       if (error) {
@@ -297,7 +302,9 @@ async function cargarPendientesDeEnvio() {
   });
 }
 
-// ---------- NC creada ----------
+// ---------- Nota de crédito recibida ----------
+// Las quejas en estado nc_creada (Calidad ya generó la nota de crédito) esperan a que CEDIS confirme
+// que la recibió. Con "NC recibida" la queja queda cerrada y termina el flujo (queja_nc_decidir con p_aceptar = true).
 async function cargarNc() {
   const { data, error } = await supabase
     .from('quejas')
@@ -313,7 +320,7 @@ async function cargarNc() {
   document.getElementById('c-nc').textContent = data.length;
 
   if (data.length === 0) {
-    contenedor.innerHTML = '<p class="zx-vacio">No hay notas de crédito pendientes.</p>';
+    contenedor.innerHTML = '<p class="zx-vacio">No hay notas de crédito por recibir.</p>';
     return;
   }
 
@@ -321,34 +328,31 @@ async function cargarNc() {
     <div class="zx-fila" data-id="${q.id}">
       <div class="zx-fila-info">
         ${tituloQueja(q.folio, q.cliente)}
-        <span class="zx-fila-meta">${escaparHtml(q.tipo_queja || 'Sin tipo')}</span>
+        <div class="zx-fila-meta-acciones">
+          <span class="zx-fila-meta">${escaparHtml(q.tipo_queja || 'Sin tipo')}</span>
+          ${botonDetalle(q.id)}
+        </div>
       </div>
       <div class="zx-fila-acciones">
-        ${botonDetalle(q.id)}
-        <button class="zx-btn zx-btn-exito zx-btn-sm" data-accion="aceptar">Aceptar NC</button>
-        <button class="zx-btn zx-btn-peligro zx-btn-sm" data-accion="rechazar">Rechazar NC</button>
+        <button class="zx-btn zx-btn-exito zx-btn-sm" data-accion="nc-recibida">NC recibida</button>
       </div>
     </div>
   `).join('');
 
-  contenedor.querySelectorAll('[data-accion]').forEach((btn) => {
+  contenedor.querySelectorAll('[data-accion="nc-recibida"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const fila = btn.closest('[data-id]');
       const id = fila.getAttribute('data-id');
-      const folio = fila.querySelector('.zx-fila-folio').textContent;
-      const aceptar = btn.getAttribute('data-accion') === 'aceptar';
-      const mensajeConfirmacion = aceptar
-        ? `¿Confirmas ACEPTAR la nota de crédito de ${folio}? El folio quedará cerrado.`
-        : `¿Confirmas RECHAZAR la nota de crédito de ${folio}?`;
-      if (!confirmarAccion(mensajeConfirmacion)) return;
+      const folio = fila.querySelector('.zx-fila-folio').textContent.split(' · ')[0];
+      if (!(await confirmarAccion(`¿Confirmas que la nota de crédito de ${folio} ya fue recibida? La queja quedará cerrada y terminará el flujo.`, { titulo: 'NC recibida', textoConfirmar: 'NC recibida' }))) return;
       btn.disabled = true;
-      const { error } = await supabase.rpc('queja_nc_decidir', { p_id: id, p_aceptar: aceptar });
+      const { error } = await supabase.rpc('queja_nc_decidir', { p_id: id, p_aceptar: true });
       if (error) {
-        mostrarMensaje('No se pudo registrar la decisión: ' + error.message, false);
+        mostrarMensaje('No se pudo registrar la nota de crédito: ' + error.message, false);
         btn.disabled = false;
         return;
       }
-      mostrarMensaje(aceptar ? 'Folio cerrado.' : 'NC rechazada.', true);
+      mostrarMensaje('Nota de crédito recibida. La queja quedó cerrada.', true);
       await cargarTodo();
     });
   });

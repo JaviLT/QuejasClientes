@@ -1,5 +1,5 @@
 import { supabase } from './supabase-client.js';
-import { exigirSesion, pintarEncabezado, escaparHtml } from './auth-guard.js';
+import { exigirSesion, pintarEncabezado, escaparHtml, confirmarAccion } from './auth-guard.js';
 import { formatoDuracionFija, iniciarActualizacionFija } from './tiempo.js';
 import { tituloQueja, botonDetalle, establecerRolActual, ESTADOS_TERMINALES } from './detalle.js';
 
@@ -94,7 +94,7 @@ function pintarLista(contenedorId, contadorId, quejas, textoVacio) {
     fila.querySelector('[data-accion="eliminar"]').addEventListener('click', async (evento) => {
       const btn = evento.currentTarget;
       const folio = fila.querySelector('.zx-fila-folio').textContent;
-      if (!confirm(`¿Eliminar definitivamente ${folio}? Esta acción no se puede deshacer.`)) return;
+      if (!(await confirmarAccion(`¿Eliminar definitivamente ${folio}? Esta acción no se puede deshacer.`, { titulo: 'Eliminar queja', textoConfirmar: 'Eliminar', peligro: true }))) return;
       btn.disabled = true;
 
       // Antes de borrar la queja, borra sus archivos adjuntos del bucket de Storage — si no,

@@ -8,9 +8,11 @@ Front real (HTML/CSS/JS estático) conectado a Supabase, para registrar y dar se
 index.html              Redirige a login.html (se deja por si algo apunta a la raíz del sitio)
 login.html              Login con Microsoft (Entra ID)
 login-pruebas.html      Acceso de PRUEBAS con usuario local (comercial, calidad, cedis); sin enlace desde login.html, se abre escribiendo la dirección
-comercial.html           Mis quejas + botón "Nueva queja" (en la barra superior, abre un modal con adjuntos)
+comercial.html           Mis quejas recientes (línea 1: Q-### - Cliente - Estatus; línea 2: fecha + Ver detalles; a la derecha Descargar PDF)
+nueva-queja.html         Formulario de nueva queja (página propia, antes era un modal); el botón "Nueva queja" vive en la cápsula del encabezado
+graficas.html            Pantalla de Gráficas para todos los roles (hoy con DATOS DE EJEMPLO generados en pantalla; Chart.js local en assets/js/vendor/)
 calidad.html             Bandejas de Calidad (esperando muestra, dictamen, revisión…)
-cedis.html               Bandejas de CEDIS (espera de recolección con popup "Material recibido", envío a planta, notas de crédito) + botón "Folio sin queja" (en la barra superior)
+cedis.html               Bandejas de CEDIS (espera de recolección con popup "Material recibido", envío a planta, nota de crédito recibida con un solo botón "NC recibida" que cierra la queja) + botón "Folio sin queja" (en la cápsula del encabezado, abre un pop up)
 admin.html               Solo Admin: quejas separadas en "Abiertas" y "Cerradas", con Ver detalles, Eliminar y tiempos por etapa desplegables
 tiempos.html             Redirige a admin.html (nombre anterior de esa pantalla; se deja por si hay enlaces viejos)
 usuarios.html            Solo Admin: crear usuarios nuevos + lista de usuarios existentes
@@ -19,11 +21,13 @@ assets/css/estilos.css   Estilos compartidos (paleta de marca Zubex)
 assets/js/
   supabase-client.js     Inicializa el cliente de Supabase (URL + publishable key)
   version.js             Número de versión visible de la app (ver "Versión de la app" abajo)
-  auth-guard.js          Exige sesión + rol correcto en cada pantalla, pinta el encabezado (ícono, pestañas/botón de acción, interruptor sol/luna de modo noche, nombre de usuario con menú de cerrar sesión, y la versión en el pie), y centraliza el doble check (`confirmarAccion`)
+  auth-guard.js          Exige sesión + rol correcto en cada pantalla, pinta el encabezado en cápsula (pantallas, botón de acción, interruptor de modo noche, usuario con menú de cerrar sesión, y la versión en el pie), y centraliza la ventana de confirmación (`confirmarAccion`, asíncrona)
   tiempo.js               Duración fija y legible de cada etapa (minutos/horas/días/semanas/meses/años) — nunca un reloj en vivo, y solo la usa `admin.js`
   detalle.js              Modal compartido "Ver detalles" de una queja (datos + línea de tiempo + dictamen + adjuntos) — la línea de tiempo y otras fechas de proceso solo se muestran completas si quien mira la pantalla es Admin (ver "Tiempos: solo para Admin")
   adjuntos.js             Lógica compartida de adjuntos (límite de 15 MB, íconos por tipo de archivo, subida a Storage + registro en queja_adjuntos) — la usan comercial.js, calidad.js y detalle.js
   selector-archivos.js    Widget reutilizable "elegir archivos": botón + lista de chips con ícono y botón de quitar, permite ir agregando archivos en varias selecciones sin perder los anteriores — lo usan comercial.js (Nueva queja) y calidad.js (dictamen)
+  nueva-queja.js, graficas.js   Lógica de las pantallas nuevas de la ronda 18
+  vendor/chart.umd.js    Chart.js 4.4.1 (MIT), local para no depender de un CDN
   pantallas.js (catálogo de pantallas), tiempos-quejas.js, roles.js, login.js, login-comun.js, comercial.js, calidad.js, cedis.js, admin.js, usuarios.js   Lógica de cada pantalla
 supabase/migrations/     Esquema completo de la base de datos (SQL)
 supabase/functions/admin-crear-usuario/   DESACTIVADA (responde 410): la app ya no crea usuarios locales
@@ -67,11 +71,11 @@ El dictamen ya no es un texto libre: Calidad llena un formulario con los campos 
 
 ## El encabezado
 
-Cada pantalla comparte el mismo encabezado, pintado por `pintarEncabezado()` en `auth-guard.js`:
+Cada pantalla comparte el mismo encabezado ("píldora", ronda 18), pintado por `pintarEncabezado()` en `auth-guard.js`:
 
-- A la izquierda, el ícono de la marca (`assets/img/logo-zx.png`) y el nombre de la pantalla.
-- En medio, según la pantalla: las pestañas de Admin ("Administrador" / "Usuarios"), o el botón de acción propio de esa pantalla (Comercial: "Nueva queja"; CEDIS: "Folio sin queja"). Calidad no tiene nada ahí.
-- A la derecha, un botón con el nombre de la persona y su rol/departamento debajo; al darle clic se abre un menú con "Modo noche/día" y "Cerrar sesión" (antes eran botones sueltos en la barra).
+- A la izquierda, el ícono de la marca y "ZX Procesos" (si la pantalla no es una de la cápsula, p. ej. "Detalle de queja", debajo aparece su nombre).
+- Al centro, una cápsula con las pantallas de la persona; la activa va en azul sólido. Para el Administrador, Administrador / Usuarios / Roles se agrupan en un menú "Administración ▾". Al final de la cápsula va el botón de acción de la pantalla (Comercial: "Nueva queja", enlace a `nueva-queja.html`; CEDIS: "Folio sin queja", abre un pop up).
+- A la derecha, el interruptor sol/luna (modo noche) y un botón con las iniciales y el nombre de la persona; al darle clic abre un menú con su rol y "Cerrar sesión".
 
 ## Ver detalles
 
@@ -102,7 +106,7 @@ Desde el 28 de septiembre de 2026 una queja nueva ya no pasa por el estatus `nue
 
 ## Botones de acción en la barra superior
 
-El botón principal de cada pantalla (Comercial: "Nueva queja"; CEDIS: "Folio sin queja") vive en la barra superior, en forma de pastilla con un ícono redondo a la izquierda del texto, no dentro de una tarjeta. Se pinta pasando `opciones.boton = { id, texto, titulo?, icono? }` a `pintarEncabezado(perfil, tituloPantalla, opciones)`; quien llama debe engancharle su propio listener después, ya que `pintarEncabezado` solo dibuja el `<button>`.
+El botón principal de cada pantalla (Comercial: "Nueva queja"; CEDIS: "Folio sin queja") vive dentro de la cápsula del encabezado. Se pinta pasando `opciones.boton = { id, texto, titulo?, icono?, href? }` a `pintarEncabezado(perfil, tituloPantalla, opciones)`. Con `href` es un enlace a otra página (Nueva queja); sin `href` es un `<button>` y quien llama debe engancharle su propio listener después. `opciones.activa` marca como activa otra pantalla de la cápsula (nueva-queja.html marca "Comercial"). En modo solo lectura el botón se oculta.
 
 ## Dictamen de Calidad: pop up
 
@@ -126,7 +130,16 @@ Al marcar "Material recibido" en la bandeja de espera de recolección se abre un
 
 ## Doble check antes de cambiar el proceso de una queja
 
-Todo botón que dispara un cambio de estatus sobre una queja (aceptar, rechazar, muestra/material recibido, dictamen, revisión, notas de crédito, enviar a planta, eliminar, generar folio sin queja, etc.) pide confirmación antes de ejecutar la acción, para evitar clics accidentales. Es una ventana `confirm()` del navegador, centralizada en `confirmarAccion(mensaje)` (`assets/js/auth-guard.js`) — si más adelante se quiere otro estilo de confirmación, solo hay que tocar esa función. Registrar una queja nueva (Comercial) y crear un usuario (Admin → Usuarios) quedan fuera de esta regla porque son una captura, no un cambio de proceso sobre una queja existente.
+Todo botón que dispara un cambio de etapa sobre una queja (aceptar, rechazar, muestra/material recibido, dictamen, revisión, NC recibida, enviar a planta, eliminar, generar folio, registrar una queja nueva, etc.) abre una ventana de confirmación propia (Cancelar / Confirmar) antes de ejecutar la acción. Está centralizada en `confirmarAccion(mensaje, opciones?)` (`assets/js/auth-guard.js`), que devuelve una promesa: úsala siempre con `await` (`if (!(await confirmarAccion('¿Confirmas …?'))) return;`). El foco empieza en "Cancelar", Escape o un clic fuera cancelan, y Confirmar se resuelve en un solo clic (no se puede confirmar dos veces). `opciones`: `{ titulo, textoConfirmar, peligro }`. "Iniciar dictamen" no pide confirmación porque solo abre el formulario; la confirmación va al enviar el dictamen. Crear un usuario (Admin → Usuarios) sigue fuera de la regla.
+
+## Ronda 18 (30 de noviembre de 2026) — v1.17.0
+
+- Encabezado nuevo (cápsula) para todos los roles, con "Nueva queja" y "Folio sin queja" dentro de la cápsula.
+- Comercial: nuevo formato de "Mis quejas recientes" y "Nueva queja" como página propia (`nueva-queja.html`, con barra fija "Registrar queja" y aviso del navegador si se sale con datos escritos). Al registrar, regresa a Comercial y muestra el folio (aviso guardado en `sessionStorage`, clave `zx-aviso-comercial`).
+- Calidad y CEDIS: bandejas con borde y franja azul más marcados; "Ver detalles" pasa a la segunda línea de cada fila, junto a la prioridad/tipo. CEDIS: "Ver detalles" también en folios que vienen de una queja; "Nota de crédito recibida" con un solo botón "NC recibida" (llama a `queja_nc_decidir(p_id, p_aceptar := true)`: la queja queda cerrada; ya no hay botón para rechazar la NC desde CEDIS).
+- Confirmación con ventana propia en todas las acciones que cambian de etapa (ver arriba).
+- Pantalla Gráficas (`graficas.html` + `assets/js/graficas.js`) para todos los roles, con datos de ejemplo. Para conectar datos reales: cambiar `USAR_DATOS_REALES` y completar `obtenerDatosReales()`. Chart.js 4.4.1 (MIT) va como archivo local en `assets/js/vendor/`.
+- Base de datos: migración `20261130150000_pantalla_graficas.sql` agrega `graficas` al check de `roles.pantallas` y a los roles Comercial, Calidad y CEDIS (y cualquier rol personalizado). El rol Administrador está protegido por trigger, así que la app le da "Gráficas" por código (`pantallasDePerfil`).
 
 ## Pendientes conocidos
 

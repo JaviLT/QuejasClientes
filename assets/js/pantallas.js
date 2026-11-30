@@ -9,6 +9,7 @@ export const PANTALLAS_ASIGNABLES = [
   { clave: 'cedis',           href: 'cedis.html',           etiqueta: 'CEDIS',           rolNativo: 'cedis' },
   { clave: 'tiempos',         href: 'tiempos.html',         etiqueta: 'Tiempos' },
   { clave: 'quejas_cerradas', href: 'quejas-cerradas.html', etiqueta: 'Quejas cerradas' },
+  { clave: 'graficas',        href: 'graficas.html',        etiqueta: 'Gráficas' },
 ];
 
 export const PANTALLAS_SOLO_ADMIN = [
@@ -30,6 +31,8 @@ export function pantallasDePerfil(rol, pantallasDelRol) {
     PANTALLAS_SOLO_ADMIN.forEach((p) => claves.add(p.clave));
     // Admin también puede ver Comercial, Calidad y CEDIS (en modo solo lectura: ver exigirSesion).
     PANTALLAS_ASIGNABLES.filter((p) => p.rolNativo).forEach((p) => claves.add(p.clave));
+    // El rol Administrador está protegido en la base de datos (no se edita), así que Gráficas se le da aquí.
+    claves.add('graficas');
   }
   return TODAS_LAS_PANTALLAS.filter((p) => claves.has(p.clave)).map((p) => p.clave);
 }

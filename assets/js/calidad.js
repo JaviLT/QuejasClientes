@@ -49,7 +49,10 @@ function encabezadoFila(q) {
   return `
     <div class="zx-fila-info">
       ${tituloQueja(q.folio, q.cliente)}
-      <span class="zx-fila-meta">${escaparHtml(q.tipo_queja || 'Sin tipo')}${q.prioridad ? ' · Prioridad ' + q.prioridad : ''}</span>
+      <div class="zx-fila-meta-acciones">
+        <span class="zx-fila-meta">${escaparHtml(q.tipo_queja || 'Sin tipo')}${q.prioridad ? ' · Prioridad ' + q.prioridad : ''}</span>
+        ${botonDetalle(q.id)}
+      </div>
     </div>`;
 }
 
@@ -67,7 +70,6 @@ async function renderizarSimple(contenedorId, contadorId, estado, botones) {
     <div class="zx-fila">
       ${encabezadoFila(q)}
       <div class="zx-fila-acciones" data-id="${q.id}">
-        ${botonDetalle(q.id)}
         ${botones}
       </div>
     </div>
@@ -79,17 +81,17 @@ async function renderizarSimple(contenedorId, contadorId, estado, botones) {
       const folio = btn.closest('.zx-fila').querySelector('.zx-fila-folio').textContent;
       const accion = btn.getAttribute('data-accion');
       if (accion === 'aceptar') {
-        if (!confirmarAccion(`¿Confirmas ACEPTAR la queja ${folio}? Pasará a espera de muestra.`)) return;
+        if (!(await confirmarAccion(`¿Confirmas ACEPTAR la queja ${folio}? Pasará a espera de muestra.`))) return;
         btn.disabled = true;
         await llamarRpc('queja_aceptar', { p_id: id }, 'Queja aceptada. Pasa a espera de muestra.');
       }
       if (accion === 'rechazar') {
-        if (!confirmarAccion(`¿Confirmas RECHAZAR la queja ${folio}?`)) return;
+        if (!(await confirmarAccion(`¿Confirmas RECHAZAR la queja ${folio}?`))) return;
         btn.disabled = true;
         await llamarRpc('queja_rechazar', { p_id: id }, 'Queja rechazada.');
       }
       if (accion === 'muestra_recibida') {
-        if (!confirmarAccion(`¿Confirmas que la muestra de ${folio} ya fue recibida? Pasará a dictamen.`)) return;
+        if (!(await confirmarAccion(`¿Confirmas que la muestra de ${folio} ya fue recibida? Pasará a dictamen.`))) return;
         btn.disabled = true;
         await llamarRpc('queja_muestra_recibida', { p_id: id }, 'Muestra marcada como recibida. Pasa a dictamen.');
       }
@@ -110,7 +112,7 @@ async function renderizarSimple(contenedorId, contadorId, estado, botones) {
         return;
       }
       if (accion === 'material_recibido') {
-        if (!confirmarAccion(`¿Confirmas que el material de ${folio} ya llegó a planta? Pasará a revisión.`)) return;
+        if (!(await confirmarAccion(`¿Confirmas que el material de ${folio} ya llegó a planta? Pasará a revisión.`))) return;
         btn.disabled = true;
         await llamarRpc('queja_material_recibido_calidad', { p_id: id }, 'Material recibido. Pasa a revisión.');
       }
@@ -135,7 +137,6 @@ async function renderizarConTexto(contenedorId, contadorId, estado, rpcNombre, e
       </div>
       <textarea class="zx-textarea-inline" placeholder="${etiquetaCampo}" data-texto></textarea>
       <div class="zx-fila-acciones">
-        ${botonDetalle(q.id)}
         <button class="zx-btn zx-btn-exito zx-btn-sm" data-accion="aceptar">Aceptar</button>
         <button class="zx-btn zx-btn-peligro zx-btn-sm" data-accion="rechazar">Rechazar</button>
       </div>
@@ -152,7 +153,7 @@ async function renderizarConTexto(contenedorId, contadorId, estado, rpcNombre, e
         const mensajeConfirmacion = aceptar
           ? `¿Confirmas ACEPTAR la revisión de ${folio}? Se generará la nota de crédito.`
           : `¿Confirmas RECHAZAR la revisión de ${folio}?`;
-        if (!confirmarAccion(mensajeConfirmacion)) return;
+        if (!(await confirmarAccion(mensajeConfirmacion))) return;
         btn.disabled = true;
         const ok = await llamarRpc(
           rpcNombre,
@@ -180,7 +181,6 @@ async function renderizarDictamenLista(contenedorId, contadorId, estado) {
     <div class="zx-fila">
       ${encabezadoFila(q)}
       <div class="zx-fila-acciones" data-id="${q.id}">
-        ${botonDetalle(q.id)}
         <button type="button" class="zx-btn zx-btn-secundario zx-btn-sm" data-accion="iniciar-dictamen">Iniciar dictamen</button>
       </div>
     </div>
@@ -349,7 +349,7 @@ function abrirModalDictamen(id, folio) {
       const mensajeConfirmacion = aceptar
         ? `¿Confirmas registrar este dictamen de ${folio} como ACEPTADO? La queja avanzará a espera de recolección.`
         : `¿Confirmas registrar este dictamen de ${folio} como RECHAZADO? La queja quedará cerrada como rechazada.`;
-      if (!confirmarAccion(mensajeConfirmacion)) return;
+      if (!(await confirmarAccion(mensajeConfirmacion))) return;
 
       modal.querySelectorAll('[data-accion]').forEach((b) => (b.disabled = true));
 

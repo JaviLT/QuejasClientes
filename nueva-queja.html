@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{if(localStorage.getItem('zx-tema')==='oscuro')document.documentElement.setAttribute('data-tema','oscuro');}catch(e){}})();</script>
+<title>Quejas de Clientes — Nueva queja</title>
+<link rel="icon" href="assets/img/logo-zx.png" />
+<link rel="stylesheet" href="assets/css/estilos.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js" integrity="sha384-BWcjm9OdFth9TbhCxZPdm+gAOUMAzQy9nmTs12ioXdCcbVnJaPMn+fMUoQCLt60R" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header id="zx-encabezado"></header>
+
+  <main class="zx-contenedor zx-contenedor-formulario">
+    <a href="comercial.html" class="zx-enlace-volver">← Volver a Comercial</a>
+    <h1 class="zx-titulo-pagina">Levantar nueva queja</h1>
+    <div id="zx-mensaje" class="zx-mensaje zx-oculto"></div>
+    <div id="zx-modal-mensaje" class="zx-mensaje zx-mensaje-error zx-oculto"></div>
+
+    <form id="zx-form-queja">
+        <div class="zx-tarjeta">
+        <h2>Datos de la queja</h2>
+        <div class="zx-form-grid">
+          <div class="zx-campo">
+            <label for="cliente">Cliente <span class="req">*</span></label>
+            <input type="text" id="cliente" required />
+          </div>
+          <div class="zx-campo">
+            <label for="tipo_queja">Tipo de queja <span class="req">*</span></label>
+            <select id="tipo_queja" required>
+              <option value="">Selecciona…</option>
+            </select>
+          </div>
+          <div class="zx-campo">
+            <label for="producto">Producto</label>
+            <input type="text" id="producto" />
+          </div>
+          <div class="zx-campo">
+            <label for="prioridad">Prioridad</label>
+            <select id="prioridad">
+              <option value="">Sin definir</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </div>
+          <div class="zx-campo">
+            <label for="codigo">Código</label>
+            <input type="text" id="codigo" />
+          </div>
+          <div class="zx-campo">
+            <label for="pedido">Pedido</label>
+            <input type="text" id="pedido" />
+          </div>
+          <div class="zx-campo">
+            <label for="lote">Lote</label>
+            <input type="text" id="lote" />
+          </div>
+          <div class="zx-campo">
+            <label for="factura">Factura</label>
+            <input type="text" id="factura" />
+          </div>
+          <div class="zx-campo">
+            <label for="ids">ID's</label>
+            <input type="text" id="ids" />
+          </div>
+          <div class="zx-campo">
+            <label for="folio_cliente">Folio de cliente (opcional)</label>
+            <input type="text" id="folio_cliente" maxlength="60" autocomplete="off" />
+          </div>
+        </div>
+
+        </div>
+
+        <div class="zx-tarjeta">
+        <h2>D2 — Descripción del problema</h2>
+        <div class="zx-form-grid">
+          <div class="zx-campo">
+            <label for="d2_quien">Quién</label>
+            <input type="text" id="d2_quien" />
+          </div>
+          <div class="zx-campo">
+            <label for="d2_que">Qué <span class="req">*</span></label>
+            <input type="text" id="d2_que" required />
+          </div>
+          <div class="zx-campo">
+            <label for="d2_porque">Porqué</label>
+            <input type="text" id="d2_porque" />
+          </div>
+          <div class="zx-campo">
+            <label for="d2_cuando">Cuándo</label>
+            <input type="date" id="d2_cuando" />
+          </div>
+          <div class="zx-campo">
+            <label for="d2_donde">Dónde</label>
+            <input type="text" id="d2_donde" />
+          </div>
+          <div class="zx-campo zx-ancho-completo">
+            <label for="d2_cuanto">Cuánto</label>
+            <textarea id="d2_cuanto"></textarea>
+          </div>
+        </div>
+
+        </div>
+
+        <div class="zx-tarjeta">
+        <h2>Adjuntos</h2>
+        <div class="zx-campo zx-ancho-completo">
+          <label>Archivos (PDF, fotos, video — puedes agregar varios, uno por uno o varios a la vez)</label>
+          <div id="zx-selector-adjuntos"></div>
+          <span class="zx-fila-meta" style="display:block; margin-top:4px;">Máximo 15 MB por archivo.</span>
+        </div>
+
+        </div>
+
+        <div class="zx-barra-guardar">
+          <a href="comercial.html" class="zx-btn zx-btn-detalle" id="zx-btn-cancelar-nueva">Cancelar</a>
+          <button type="submit" id="zx-btn-guardar" class="zx-btn zx-btn-primario">Registrar queja</button>
+        </div>
+      </form>
+  </main>
+
+  <footer class="zx-pie">Quejas de Clientes — Zubex</footer>
+
+  <script type="module" src="assets/js/nueva-queja.js"></script>
+</body>
+</html>
