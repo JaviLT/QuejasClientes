@@ -4,12 +4,30 @@
 // además la ÚNICA pantalla donde aparecen las quejas cerradas — se llega aquí desde la pestaña
 // "Quejas cerradas" de la barra superior, visible para cualquier rol.
 import { supabase } from './supabase-client.js';
-import { exigirSesion, pintarEncabezado, escaparHtml, confirmarAccion } from './auth-guard.js';
+import { exigirSesion, pintarEncabezado, escaparHtml, confirmarAccion, nombreVisible } from './auth-guard.js';
 import { formatoDuracionFija } from './tiempo.js';
-import { tituloQueja, botonDetalle, establecerRolActual, ESTADOS_TERMINALES } from './detalle.js';
+import { botonDetalle, establecerRolActual, ESTADOS_TERMINALES, nombreEtapaVisible } from './detalle.js';
 import { botonDescargarPdf, activarBotonesPdf } from './pdf-dictamen.js';
 
 let esAdmin = false;
+
+// Quejas cerradas cargadas y filtros. Van ANTES del primer await del módulo (si no, quedan en
+// zona muerta temporal). Los filtros se aplican en pantalla y se conservan en las actualizaciones en vivo.
+let cerradas = [];
+const filtroPersona = document.getElementById('filtro-persona');
+const filtroCliente = document.getElementById('filtro-cliente');
+const filtroMes = document.getElementById('filtro-mes');
+[filtroPersona, filtroCliente, filtroMes].forEach((f) => f.addEventListener('change', pintarCerradas));
+let mesTocado = false; // si la persona eligió un mes, no se vuelve a forzar el mes actual
+filtroMes.addEventListener('change', () => { mesTocado = true; });
+
+const claveMes = (fecha) => { const d = new Date(fecha); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const etiquetaMes = (clave) => {
+  const [a, m] = clave.split('-').map(Number);
+  const t = new Date(a, m - 1, 1).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const fechaCorta = (iso) => new Date(iso).toLocaleDateString('es-MX');
 
 const sesion = await exigirSesion(null, 'quejas_cerradas');
 if (sesion) {
@@ -34,12 +52,14 @@ function mostrarMensaje(texto, ok) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// Todas las quejas cerradas de la empresa, sin filtrar por quién la creó ni por rol — mismo
-// alcance que ya se había confirmado con el usuario para la bandeja que reemplaza esta página.
+// Todas las quejas cerradas de la empresa, sin filtrar por quién la creó ni por rol. Se muestran
+// por defecto solo las del mes actual; el filtro de mes permite ver otros. El mes se toma de la
+// FECHA DE CIERRE: la fecha en que terminó la última etapa registrada (tempos.fin); si una queja
+// no tiene etapas registradas (p. ej. datos de demostración), se usa su fecha de creación.
 async function cargarQuejasCerradas() {
   const { data, error } = await supabase
     .from('quejas')
-    .select('id, folio, cliente, tipo_queja, estado, creada_en, catalogo_estados(etiqueta)')
+    .select('id, folio, cliente, tipo_queja, estado, creada_en, catalogo_estados(etiqueta), profiles!quejas_creada_por_fkey(nombre_completo)')
     .in('estado', ESTADOS_TERMINALES)
     .order('creada_en', { ascending: false });
 
@@ -48,25 +68,68 @@ async function cargarQuejasCerradas() {
     contenedor.innerHTML = `<p class="zx-vacio">${escaparHtml(error.message)}</p>`;
     return;
   }
+
+  const { data: etapas } = await supabase.from('tempos').select('queja_id, fin').in('queja_id', data.map((q) => q.id));
+  const cierre = new Map();
+  for (const t of etapas || []) {
+    if (!t.fin) continue;
+    if (!cierre.has(t.queja_id) || new Date(t.fin) > new Date(cierre.get(t.queja_id))) cierre.set(t.queja_id, t.fin);
+  }
+  cerradas = data
+    .map((q) => ({ ...q, cerrada_en: cierre.get(q.id) || q.creada_en, persona: q.profiles?.nombre_completo ? nombreVisible(q.profiles.nombre_completo) : 'Sin nombre registrado' }))
+    // Más recientemente cerrada arriba.
+    .sort((x, y) => new Date(y.cerrada_en) - new Date(x.cerrada_en));
+
+  // Opciones de los filtros (se conserva la selección actual si todavía existe). El mes actual
+  // siempre está en la lista, aunque todavía no haya quejas cerradas en él.
+  llenarFiltro(filtroPersona, 'Todas las personas', [...new Set(cerradas.map((q) => q.persona))].sort((x, y) => x.localeCompare(y, 'es')).map((v) => [v, v]));
+  llenarFiltro(filtroCliente, 'Todos los clientes', [...new Set(cerradas.map((q) => q.cliente).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'es')).map((v) => [v, v]));
+  const actual = claveMes(new Date());
+  const meses = [...new Set([actual, ...cerradas.map((q) => claveMes(q.cerrada_en))])].sort().reverse();
+  const mesElegido = mesTocado ? filtroMes.value : actual;
+  filtroMes.innerHTML = '<option value="">Todos los meses</option>' + meses.map((m) => `<option value="${m}">${escaparHtml(etiquetaMes(m))}${m === actual ? ' (actual)' : ''}</option>`).join('');
+  filtroMes.value = meses.includes(mesElegido) || mesElegido === '' ? mesElegido : actual;
+
+  pintarCerradas();
+}
+
+function llenarFiltro(select, textoTodos, pares) {
+  const actual = select.value;
+  select.innerHTML = `<option value="">${escaparHtml(textoTodos)}</option>` + pares.map(([v, t]) => `<option value="${escaparHtml(v)}">${escaparHtml(t)}</option>`).join('');
+  select.value = pares.some(([v]) => v === actual) ? actual : '';
+}
+
+function pintarCerradas() {
+  const contenedor = document.getElementById('lista-cerradas-todas');
+  const persona = filtroPersona.value;
+  const cliente = filtroCliente.value;
+  const mes = filtroMes.value;
+  const data = cerradas.filter((q) =>
+    (!persona || q.persona === persona) && (!cliente || q.cliente === cliente) && (!mes || claveMes(q.cerrada_en) === mes));
+
   document.getElementById('c-cerradas-todas').textContent = data.length;
 
   if (data.length === 0) {
-    contenedor.innerHTML = '<p class="zx-vacio">No hay quejas cerradas.</p>';
+    contenedor.innerHTML = `<p class="zx-vacio">${cerradas.length === 0 ? 'No hay quejas cerradas.' : 'No hay quejas cerradas con ese filtro.'}</p>`;
     return;
   }
+
+  // Línea 1: Q-### - Cliente. Línea 2: persona que levantó la queja, fecha de creación y fecha de cierre.
+  // Sin el estatus a la derecha. El estatus final (cerrada o rechazada) se ve en "Ver detalles".
+  const info = (q) => `
+        <div class="zx-fila-info">
+          <span class="zx-fila-folio">${escaparHtml(q.folio)} - ${escaparHtml(q.cliente)}</span>
+          <span class="zx-fila-meta">${escaparHtml(q.persona)} · Creada ${fechaCorta(q.creada_en)} · Cerrada ${fechaCorta(q.cerrada_en)}</span>
+        </div>`;
 
   if (!esAdmin) {
     // Comercial, Calidad y CEDIS: fila simple, de solo lectura — solo "Ver detalles".
     contenedor.innerHTML = data.map((q) => `
       <div class="zx-fila">
-        <div class="zx-fila-info">
-          ${tituloQueja(q.folio, q.cliente)}
-          <span class="zx-fila-meta">${escaparHtml(q.tipo_queja || 'Sin tipo')} · ${new Date(q.creada_en).toLocaleString('es-MX')}</span>
-        </div>
+        ${info(q)}
         <div class="zx-fila-acciones">
           ${botonDetalle(q.id)}
           ${botonDescargarPdf(q)}
-          <span class="zx-contador">${escaparHtml(q.catalogo_estados?.etiqueta || q.estado)}</span>
         </div>
       </div>
     `).join('');
@@ -80,10 +143,7 @@ async function cargarQuejasCerradas() {
   contenedor.innerHTML = data.map((q) => `
     <div class="zx-fila-expandible" data-id="${q.id}">
       <div class="zx-fila">
-        <div class="zx-fila-info">
-          ${tituloQueja(q.folio, q.cliente)}
-          <span class="zx-fila-meta">${escaparHtml(q.tipo_queja || 'Sin tipo')} · ${escaparHtml(q.catalogo_estados?.etiqueta || q.estado)} · ${new Date(q.creada_en).toLocaleString('es-MX')}</span>
-        </div>
+        ${info(q)}
         <div class="zx-fila-acciones">
           ${botonDetalle(q.id)}
           ${botonDescargarPdf(q)}
@@ -119,7 +179,7 @@ async function cargarQuejasCerradas() {
 
     fila.querySelector('[data-accion="eliminar"]').addEventListener('click', async (evento) => {
       const btn = evento.currentTarget;
-      const folio = fila.querySelector('.zx-fila-folio').textContent;
+      const folio = fila.querySelector('.zx-fila-folio').textContent.split(' - ')[0];
       if (!(await confirmarAccion(`¿Eliminar definitivamente ${folio}? Esta acción no se puede deshacer.`, { titulo: 'Eliminar queja', textoConfirmar: 'Eliminar', peligro: true }))) return;
       btn.disabled = true;
 
@@ -161,7 +221,7 @@ async function cargarTiemposDeQueja(id, panel) {
     <div class="zx-linea-tiempo-item">
       <span class="zx-linea-tiempo-punto"></span>
       <div class="zx-linea-tiempo-texto">
-        <strong>${escaparHtml(t.etiqueta)}${t.resultado ? ' · ' + escaparHtml(t.resultado) : ''}</strong>
+        <strong>${escaparHtml(nombreEtapaVisible(t.etiqueta))}${t.resultado ? ' · ' + escaparHtml(t.resultado) : ''}</strong>
         <span class="zx-lt-meta">${formatoDuracionFija(Number(t.duracion_ms) || 0)}</span>
       </div>
     </div>`).join('') || '<p class="zx-vacio">Todavía no hay etapas cerradas.</p>';

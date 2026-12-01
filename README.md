@@ -8,7 +8,7 @@ Front real (HTML/CSS/JS estático) conectado a Supabase, para registrar y dar se
 index.html              Redirige a login.html (se deja por si algo apunta a la raíz del sitio)
 login.html              Login con Microsoft (Entra ID)
 login-pruebas.html      Acceso de PRUEBAS con usuario local (comercial, calidad, cedis); sin enlace desde login.html, se abre escribiendo la dirección
-comercial.html           Mis quejas recientes (línea 1: Q-### - Cliente - Estatus; línea 2: fecha + Ver detalles; a la derecha Descargar PDF)
+comercial.html           Quejas abiertas (todas, de la más nueva a la más antigua; filtros de cliente y estatus; línea 1: Q-### - Cliente - Estatus; línea 2: fecha + Ver detalles; a la derecha Descargar PDF)
 nueva-queja.html         Formulario de nueva queja (página propia, antes era un modal); el botón "Nueva queja" vive en la cápsula del encabezado
 graficas.html            Pantalla de Gráficas para todos los roles (hoy con DATOS DE EJEMPLO generados en pantalla; Chart.js local en assets/js/vendor/)
 calidad.html             Bandejas de Calidad (esperando muestra, dictamen, revisión…)
@@ -140,6 +140,17 @@ Todo botón que dispara un cambio de etapa sobre una queja (aceptar, rechazar, m
 - Confirmación con ventana propia en todas las acciones que cambian de etapa (ver arriba).
 - Pantalla Gráficas (`graficas.html` + `assets/js/graficas.js`) para todos los roles, con datos de ejemplo. Para conectar datos reales: cambiar `USAR_DATOS_REALES` y completar `obtenerDatosReales()`. Chart.js 4.4.1 (MIT) va como archivo local en `assets/js/vendor/`.
 - Base de datos: migración `20261130150000_pantalla_graficas.sql` agrega `graficas` al check de `roles.pantallas` y a los roles Comercial, Calidad y CEDIS (y cualquier rol personalizado). El rol Administrador está protegido por trigger, así que la app le da "Gráficas" por código (`pantallasDePerfil`).
+
+## Ronda 19 (1 de diciembre de 2026) — v1.18.0
+
+- Barra superior: la marca dice "Quejas de Clientes" (antes "ZX Procesos"). Orden de la cápsula: Quejas cerradas, Gráficas, Tiempos (orden de `PANTALLAS_ASIGNABLES` en `pantallas.js`).
+- Tiempos: se quita la columna "Esperando muestra" (el nombre de la etapa en curso `Esperando muestra` ahora se alinea con la columna de la primera etapa); nueva columna "Fecha y hora de creación" después de Cliente; el folio es un enlace a `detalle-queja.html`. Nombres visibles de las etapas (`NOMBRE_ETAPA_VISIBLE` en `detalle.js`; la base sigue guardando los nombres anteriores en `tempos.etiqueta`): Muestra recibida, Dictamen realizado, Material recibido en CEDIS (OJO: sigue cerrando en "Enviar a planta"), Material en planta, Revisión, Nota de crédito recibida.
+- Detalle de queja: la línea de tiempo usa los mismos nombres que Tiempos y muestra, para TODOS los roles, la fecha y hora de fin de cada etapa (las duraciones siguen siendo solo de Admin). Ya no repite el texto de la conclusión del dictamen.
+- Comercial: el título es "Quejas abiertas"; solo abiertas, de la más nueva a la más antigua, sin límite de 20; filtros de cliente y estatus (por defecto "Todos").
+- Calidad y CEDIS: las bandejas ya ordenaban de la más antigua a la más nueva (`creada_en` ascendente); se confirmó, sin cambios de código.
+- Quejas cerradas: línea 1 `Q-### - Cliente`, línea 2 persona que levantó la queja · fecha de creación · fecha de cierre; sin estatus a la derecha. Filtros de persona, cliente y mes; por defecto solo el mes actual. El mes se toma de la FECHA DE CIERRE = fin de la última etapa registrada en `tempos` (si la queja no tiene etapas, su fecha de creación).
+- Nota técnica: en módulos con `await` de nivel superior, las constantes y variables que usan las funciones deben declararse ANTES del primer `await` (o ser `function`); si no, falla con "Cannot access … before initialization".
+- Sin cambios en la base de datos.
 
 ## Pendientes conocidos
 

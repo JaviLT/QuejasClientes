@@ -7,9 +7,9 @@ export const PANTALLAS_ASIGNABLES = [
   { clave: 'comercial',       href: 'comercial.html',       etiqueta: 'Comercial',       rolNativo: 'comercial' },
   { clave: 'calidad',         href: 'calidad.html',         etiqueta: 'Calidad',         rolNativo: 'calidad' },
   { clave: 'cedis',           href: 'cedis.html',           etiqueta: 'CEDIS',           rolNativo: 'cedis' },
-  { clave: 'tiempos',         href: 'tiempos.html',         etiqueta: 'Tiempos' },
   { clave: 'quejas_cerradas', href: 'quejas-cerradas.html', etiqueta: 'Quejas cerradas' },
   { clave: 'graficas',        href: 'graficas.html',        etiqueta: 'Gráficas' },
+  { clave: 'tiempos',         href: 'tiempos.html',         etiqueta: 'Tiempos' },
 ];
 
 export const PANTALLAS_SOLO_ADMIN = [

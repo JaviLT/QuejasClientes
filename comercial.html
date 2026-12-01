@@ -17,8 +17,12 @@
 
     <div class="zx-tarjeta">
       <h2>
-        <span>Mis quejas recientes <span id="zx-contador-quejas" class="zx-contador">0</span></span>
+        <span>Quejas abiertas <span id="zx-contador-quejas" class="zx-contador">0</span></span>
       </h2>
+      <div class="zx-filtros-tiempos">
+        <select id="filtro-cliente" aria-label="Cliente"><option value="">Todos los clientes</option></select>
+        <select id="filtro-estatus" aria-label="Estatus"><option value="">Todos los estatus</option></select>
+      </div>
       <div id="zx-lista-quejas" class="zx-lista-fuerte"></div>
     </div>
   </main>

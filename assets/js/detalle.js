@@ -27,6 +27,18 @@ function esAdmin() {
   return rolActual === 'admin';
 }
 
+// Nombre con que se muestra cada etapa en la tabla de Tiempos y en la línea de tiempo del detalle
+// (los nombres de la izquierda son los que guarda la base en tempos.etiqueta y no cambian).
+export const NOMBRE_ETAPA_VISIBLE = {
+  'Espera de muestra': 'Muestra recibida',
+  'Dictamen': 'Dictamen realizado',
+  'Recolección': 'Material recibido en CEDIS',
+  'Material en planta': 'Material en planta',
+  'Revisión': 'Revisión',
+  'Nota de crédito': 'Nota de crédito recibida',
+};
+export const nombreEtapaVisible = (etiqueta) => NOMBRE_ETAPA_VISIBLE[etiqueta] || etiqueta;
+
 function formatoFecha(iso) {
   if (!iso) return '—';
   try {
@@ -86,15 +98,15 @@ export async function obtenerDatosQueja(id) {
 export function construirContenidoDetalle(datos) {
   const { q, tempos, dictamenes, equipo, medidas, recolecciones, adjuntos } = datos;
 
-  // Los tiempos son información exclusiva de Admin: solo Admin ve la fecha/hora de cada etapa.
-  // El resto de los roles ve la lista de etapas ya pasadas, pero sin ninguna fecha junto a ellas.
+  // Línea de tiempo: mismos nombres de etapa que la tabla de Tiempos y, para TODOS los roles, la
+  // fecha y hora en que terminó cada etapa. Las duraciones siguen siendo solo de Admin (pantalla
+  // Tiempos). No se repite aquí el texto de la conclusión: ya está completo en el bloque Dictamen.
   const lineaTiempo = (tempos || []).map((t) => `
     <div class="zx-linea-tiempo-item">
       <span class="zx-linea-tiempo-punto"></span>
       <div class="zx-linea-tiempo-texto">
-        <strong>${escaparHtml(t.etiqueta)}${t.resultado ? ' · ' + escaparHtml(t.resultado) : ''}</strong>
-        ${esAdmin() ? `<span class="zx-lt-meta">${formatoFecha(t.fin)}</span>` : ''}
-        ${t.texto ? `<span class="zx-lt-meta">${escaparHtml(t.texto)}</span>` : ''}
+        <strong>${escaparHtml(nombreEtapaVisible(t.etiqueta))}${t.resultado ? ' · ' + escaparHtml(t.resultado) : ''}</strong>
+        <span class="zx-lt-meta">${formatoFecha(t.fin)}</span>
       </div>
     </div>`).join('') || '<p class="zx-vacio">Todavía no hay etapas cerradas.</p>';
 

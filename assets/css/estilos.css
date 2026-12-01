@@ -754,6 +754,8 @@ html[data-tema="oscuro"] .zx-aviso-lectura { background: #14264d; color: #bfdbfe
 .zx-tabla-tiempos td.zx-t-curso { color: var(--zx-secundario); font-weight: 600; }
 .zx-tabla-tiempos td.zx-t-total { font-weight: 700; }
 .zx-tabla-tiempos .zx-t-folio { font-weight: 700; color: var(--zx-primario); }
+.zx-tabla-tiempos .zx-t-folio a { color: var(--zx-primario); text-decoration: underline; text-underline-offset: 2px; }
+.zx-tabla-tiempos .zx-t-folio a:hover { color: var(--zx-secundario); }
 .zx-filtros-tiempos { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .zx-filtros-tiempos input, .zx-filtros-tiempos select { width: auto; min-width: 180px; }
 

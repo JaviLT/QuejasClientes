@@ -4,15 +4,21 @@
 import { supabase } from './supabase-client.js';
 import { exigirSesion, pintarEncabezado, escaparHtml } from './auth-guard.js';
 import { formatoDuracionFija, iniciarActualizacionFija } from './tiempo.js';
-import { ESTADOS_TERMINALES } from './detalle.js';
+import { ESTADOS_TERMINALES, nombreEtapaVisible } from './detalle.js';
 
 // Orden en que ocurre el proceso. Las etapas que aparezcan en la base y no estén aquí se
 // agregan al final, para no esconder nunca un tiempo registrado.
 const ETAPAS = ['Espera de muestra', 'Dictamen', 'Recolección', 'Material en planta', 'Revisión', 'Nota de crédito'];
 
+// Los nombres visibles viven en detalle.js (NOMBRE_ETAPA_VISIBLE) para que la línea de tiempo del
+// detalle use exactamente los mismos. OJO: "Recolección" sigue cerrando en "Enviar a planta".
+const nombreVisible = nombreEtapaVisible;
+const formatoFechaHora = (iso) => (iso ? new Date(iso).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+
 // La etapa en curso de una queja se guarda con otro nombre (quejas.tempo_label_activo) que el que
 // lleva la etapa ya cerrada (tempos.etiqueta); aquí se alinean para que ambas caigan en la misma columna.
 const ETAPA_DE_ETIQUETA_ACTIVA = {
+  'Esperando muestra': 'Espera de muestra',
   'Espera de muestra': 'Espera de muestra',
   'Dictamen en proceso': 'Dictamen',
   'Espera de recolección': 'Recolección',
@@ -85,7 +91,7 @@ function pintarTabla() {
     return;
   }
 
-  const cabecera = `<thead><tr><th>Folio</th><th>Cliente</th>${etapas.map((e) => `<th>${escaparHtml(e)}</th>`).join('')}<th>Total</th></tr></thead>`;
+  const cabecera = `<thead><tr><th>Folio</th><th>Cliente</th><th>Fecha y hora de creación</th>${etapas.map((e) => `<th>${escaparHtml(nombreVisible(e))}</th>`).join('')}<th>Total</th></tr></thead>`;
   const cuerpo = visibles.map((q) => {
     let total = 0;
     const celdas = etapas.map((e) => {
@@ -100,7 +106,7 @@ function pintarTabla() {
       total += cerrado;
       return `<td>${formatoDuracionFija(cerrado)}</td>`;
     }).join('');
-    return `<tr><td class="zx-t-folio">${escaparHtml(q.folio)}</td><td>${escaparHtml(q.cliente || '—')}</td>${celdas}<td class="zx-t-total">${total > 0 ? formatoDuracionFija(total) : '—'}</td></tr>`;
+    return `<tr><td class="zx-t-folio"><a href="detalle-queja.html?id=${encodeURIComponent(q.id)}" title="Ver detalle de la queja">${escaparHtml(q.folio)}</a></td><td>${escaparHtml(q.cliente || '—')}</td><td>${formatoFechaHora(q.creada_en)}</td>${celdas}<td class="zx-t-total">${total > 0 ? formatoDuracionFija(total) : '—'}</td></tr>`;
   }).join('');
   tabla.innerHTML = `${cabecera}<tbody>${cuerpo}</tbody>`;
 }

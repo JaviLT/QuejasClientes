@@ -3,6 +3,15 @@ import { exigirSesion, pintarEncabezado, escaparHtml } from './auth-guard.js';
 import { botonDetalle, establecerRolActual, ESTADOS_TERMINALES } from './detalle.js';
 import { botonDescargarPdf, activarBotonesPdf } from './pdf-dictamen.js';
 
+// Estas declaraciones van ANTES del primer await del módulo (si no, quedan en zona muerta temporal).
+// Quejas abiertas cargadas (sin límite) y filtros activos. Los filtros se aplican en pantalla,
+// sobre lo ya cargado, y se conservan cuando una actualización en vivo vuelve a traer la lista.
+let quejasAbiertas = [];
+const filtroCliente = document.getElementById('filtro-cliente');
+const filtroEstatus = document.getElementById('filtro-estatus');
+filtroCliente.addEventListener('change', pintarMisQuejas);
+filtroEstatus.addEventListener('change', pintarMisQuejas);
+
 const sesion = await exigirSesion(null, 'comercial');
 if (sesion) {
   establecerRolActual(sesion.perfil.rol);
@@ -28,12 +37,14 @@ function mostrarAvisoPendiente() {
   } catch (e) { /* sin almacenamiento: no hay aviso */ }
 }
 
+// (function declaration: se usa desde cargarMisQuejas, que corre antes de que el módulo llegue a esta línea)
+function etiquetaEstatus(q) { return q.catalogo_estados?.etiqueta || q.estado; }
+
 async function cargarMisQuejas() {
   const { data: { session } } = await supabase.auth.getSession();
-  // "Mis quejas recientes" solo muestra quejas abiertas — las cerradas ya no aparecen aquí (ni
-  // en ningún otro lado fuera de quejas-cerradas.html) desde esta ronda. El filtro va en la
-  // consulta, no después, para que el límite de 20 siga trayendo las 20 más recientes que de
-  // verdad importan aquí.
+  // "Quejas abiertas": solo las que siguen en proceso, de la más nueva a la más antigua y sin
+  // límite. Las cerradas viven únicamente en quejas-cerradas.html. El filtro de estados va en la
+  // consulta, no después.
   const listaTerminales = `(${ESTADOS_TERMINALES.join(',')})`;
   // Quien solo consulta esta pantalla (p. ej. Admin, modo solo lectura) ve las quejas abiertas de todos;
   // quien actúa como Comercial ve las que él registró.
@@ -43,22 +54,39 @@ async function cargarMisQuejas() {
     .select('id, folio, cliente, tipo_queja, estado, creada_en, catalogo_estados(etiqueta)')
     .not('estado', 'in', listaTerminales);
   if (!soloConsulta) consulta = consulta.eq('creada_por', session.user.id);
-  const { data, error } = await consulta
-    .order('creada_en', { ascending: false })
-    .limit(20);
-
-  const lista = document.getElementById('zx-lista-quejas');
-  const contador = document.getElementById('zx-contador-quejas');
+  const { data, error } = await consulta.order('creada_en', { ascending: false });
 
   if (error) {
-    lista.innerHTML = `<p class="zx-vacio">No se pudo cargar la lista (${escaparHtml(error.message)}).</p>`;
+    document.getElementById('zx-lista-quejas').innerHTML = `<p class="zx-vacio">No se pudo cargar la lista (${escaparHtml(error.message)}).</p>`;
     return;
   }
+  quejasAbiertas = data;
+
+  // Opciones de los filtros: solo clientes y estatus que existen entre las quejas abiertas.
+  // Se conserva la selección actual si todavía existe.
+  llenarFiltro(filtroCliente, 'Todos los clientes', [...new Set(data.map((q) => q.cliente).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'es')));
+  const estatus = new Map(data.map((q) => [q.estado, etiquetaEstatus(q)]));
+  llenarFiltro(filtroEstatus, 'Todos los estatus', [...estatus.values()].sort((x, y) => x.localeCompare(y, 'es')));
+  pintarMisQuejas();
+}
+
+function llenarFiltro(select, textoTodos, valores) {
+  const actual = select.value;
+  select.innerHTML = `<option value="">${escaparHtml(textoTodos)}</option>` + valores.map((v) => `<option value="${escaparHtml(v)}">${escaparHtml(v)}</option>`).join('');
+  select.value = valores.includes(actual) ? actual : '';
+}
+
+function pintarMisQuejas() {
+  const lista = document.getElementById('zx-lista-quejas');
+  const contador = document.getElementById('zx-contador-quejas');
+  const cliente = filtroCliente.value;
+  const estatus = filtroEstatus.value;
+  const data = quejasAbiertas.filter((q) => (!cliente || q.cliente === cliente) && (!estatus || etiquetaEstatus(q) === estatus));
 
   contador.textContent = data.length;
 
   if (data.length === 0) {
-    lista.innerHTML = '<p class="zx-vacio">Todavía no tienes quejas abiertas.</p>';
+    lista.innerHTML = `<p class="zx-vacio">${quejasAbiertas.length === 0 ? 'No hay quejas abiertas.' : 'No hay quejas abiertas con ese filtro.'}</p>`;
     return;
   }
 
@@ -66,7 +94,7 @@ async function cargarMisQuejas() {
   lista.innerHTML = data.map((q) => `
     <div class="zx-fila">
       <div class="zx-fila-info">
-        <span class="zx-fila-folio">${escaparHtml(q.folio)} - ${escaparHtml(q.cliente)} - ${escaparHtml(q.catalogo_estados?.etiqueta || q.estado)}</span>
+        <span class="zx-fila-folio">${escaparHtml(q.folio)} - ${escaparHtml(q.cliente)} - ${escaparHtml(etiquetaEstatus(q))}</span>
         <div class="zx-fila-meta-acciones">
           <span class="zx-fila-meta">${new Date(q.creada_en).toLocaleDateString('es-MX')}</span>
           ${botonDetalle(q.id)}

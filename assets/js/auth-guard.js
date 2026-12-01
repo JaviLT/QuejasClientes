@@ -130,7 +130,7 @@ export function pintarEncabezado(perfil, tituloPantalla, opciones = {}) {
       <div class="zx-header-marca">
         <img class="zx-header-logo" src="assets/img/logo-zx.png" alt="ZX" />
         <div class="zx-header-textos">
-          <span class="zx-header-titulo">ZX Procesos</span>
+          <span class="zx-header-titulo">Quejas de Clientes</span>
           ${hayActiva ? '' : `<span class="zx-header-subtitulo">${escaparHtml(tituloPantalla)}</span>`}
         </div>
       </div>
