@@ -3,6 +3,12 @@ import { exigirSesion, pintarEncabezado, escaparHtml, confirmarAccion } from './
 import { formatoDuracionFija, iniciarActualizacionFija } from './tiempo.js';
 import { tituloQueja, botonDetalle, establecerRolActual, ESTADOS_TERMINALES } from './detalle.js';
 
+// Límites del plan de Supabase del proyecto (hoy: Free = 500 MB de base de datos y 1 GB de archivos).
+// Si se cambia de plan (p. ej. Pro: 8 GB de base de datos y 100 GB de archivos), se ajusta aquí.
+// Va ANTES del primer await del módulo (si no, queda en zona muerta temporal).
+const MB = 1024 * 1024;
+const PLAN = { nombre: 'Free', baseDatos: 500 * MB, archivos: 1024 * MB };
+
 const sesion = await exigirSesion(['admin']);
 if (sesion) {
   establecerRolActual(sesion.perfil.rol);
@@ -21,7 +27,80 @@ function mostrarMensaje(texto, ok) {
 }
 
 async function cargarTodo() {
-  await cargarQuejas();
+  await Promise.all([cargarEspacio(), cargarQuejas()]);
+}
+
+// ---------- Espacio en Supabase ----------
+// Los datos salen de la función admin_uso_espacio() (solo Admin), que también guarda una foto diaria del
+// espacio usado (tabla uso_espacio_historial) para poder calcular qué tan rápido crece la base de datos.
+function formatoTamano(bytes) {
+  if (bytes >= 1024 * MB) return `${(bytes / (1024 * MB)).toFixed(2)} GB`;
+  return `${(bytes / MB).toFixed(bytes >= 10 * MB ? 0 : 1)} MB`;
+}
+function formatoPlazo(meses) {
+  if (!Number.isFinite(meses)) return 'sin crecimiento medible';
+  if (meses < 1) return `${Math.max(1, Math.round(meses * 30))} días`;
+  if (meses < 24) return `${meses < 10 ? meses.toFixed(1) : Math.round(meses)} meses`;
+  return `${(meses / 12).toFixed(1)} años`;
+}
+function barraEspacio(titulo, usado, limite, detalle) {
+  const pct = Math.min(100, (usado / limite) * 100);
+  const clase = pct >= 90 ? 'zx-barra-peligro' : (pct >= 70 ? 'zx-barra-aviso' : '');
+  return `<div class="zx-espacio-bloque">
+    <div class="zx-espacio-titulo"><strong>${titulo}</strong><span>${formatoTamano(usado)} de ${formatoTamano(limite)} · ${pct < 1 ? '<1' : Math.round(pct)}%</span></div>
+    <div class="zx-barra-espacio" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="${titulo}"><div class="zx-barra-espacio-relleno ${clase}" style="width:${Math.max(pct, 0.6)}%"></div></div>
+    <div class="zx-fila-meta">${detalle}</div>
+  </div>`;
+}
+// Ritmo de crecimiento (bytes por día) entre la primera y la última foto del historial, si hay al menos 3 días.
+function ritmoHistorial(historial, campo) {
+  if (historial.length < 2) return null;
+  const a = historial[0]; const b = historial[historial.length - 1];
+  const dias = (new Date(b.fecha) - new Date(a.fecha)) / 864e5;
+  if (dias < 3) return null;
+  return (b[campo] - a[campo]) / dias;
+}
+function textoRitmo(bytesPorDia, usado, limite) {
+  if (bytesPorDia === null) return 'Ritmo de crecimiento: calculando (se toma una foto cada día; se necesitan al menos 3 días de historial).';
+  const porMes = bytesPorDia * 30;
+  if (porMes <= 0) return 'Ritmo de crecimiento: sin crecimiento medible por ahora.';
+  const meses = (limite - usado) / porMes;
+  return `Ritmo de crecimiento: ~${formatoTamano(porMes)} al mes. Al ritmo actual se llenaría en ${formatoPlazo(meses)}.`;
+}
+
+async function cargarEspacio() {
+  const cont = document.getElementById('espacio-contenido');
+  document.getElementById('espacio-plan').textContent = `Plan ${PLAN.nombre}`;
+  const { data, error } = await supabase.rpc('admin_uso_espacio');
+  if (error || !data) {
+    cont.innerHTML = `<p class="zx-vacio">No se pudo leer el espacio (${escaparHtml(error ? error.message : 'sin datos')}). Si es la primera vez, falta aplicar el SQL de la ronda 20 en Supabase.</p>`;
+    return;
+  }
+  const historial = data.historial || [];
+
+  // Archivos: el ritmo sale de las fechas en que se subió cada archivo (sirve desde el primer día); si hay historial, se usa ese.
+  const diasDeArchivos = data.primer_archivo ? Math.max(1, (Date.now() - new Date(data.primer_archivo).getTime()) / 864e5) : null;
+  const ritmoArchivos = ritmoHistorial(historial, 'storage_bytes') ?? (diasDeArchivos && diasDeArchivos >= 3 ? data.storage_bytes / diasDeArchivos : null);
+  const ritmoBase = ritmoHistorial(historial, 'db_bytes');
+
+  const meses = (data.archivos_por_mes || []).slice(-6).reverse();
+  const tablas = data.tablas || [];
+  cont.innerHTML = `
+    <div class="zx-espacio-grid">
+      ${barraEspacio('Base de datos', data.db_bytes, PLAN.baseDatos, escaparHtml(textoRitmo(ritmoBase, data.db_bytes, PLAN.baseDatos)))}
+      ${barraEspacio('Archivos (imágenes, PDF, adjuntos)', data.storage_bytes, PLAN.archivos, `${data.archivos} archivo${data.archivos === 1 ? '' : 's'}. ${escaparHtml(textoRitmo(ritmoArchivos, data.storage_bytes, PLAN.archivos))}`)}
+    </div>
+    <div class="zx-espacio-grid" style="margin-top:14px;">
+      <div>
+        <div class="zx-espacio-titulo"><strong>Archivos subidos por mes</strong></div>
+        ${meses.length ? `<table class="zx-tabla-tiempos"><thead><tr><th>Mes</th><th>Archivos</th><th>Tamaño</th></tr></thead><tbody>${meses.map((m) => `<tr><td>${escaparHtml(m.mes)}</td><td>${m.archivos}</td><td>${formatoTamano(Number(m.bytes))}</td></tr>`).join('')}</tbody></table>` : '<p class="zx-vacio">Todavía no hay archivos.</p>'}
+      </div>
+      <div>
+        <div class="zx-espacio-titulo"><strong>Tablas más grandes</strong></div>
+        ${tablas.length ? `<table class="zx-tabla-tiempos"><thead><tr><th>Tabla</th><th>Tamaño</th></tr></thead><tbody>${tablas.map((t) => `<tr><td>${escaparHtml(t.tabla)}</td><td>${formatoTamano(Number(t.bytes))}</td></tr>`).join('')}</tbody></table>` : '<p class="zx-vacio">Sin datos.</p>'}
+      </div>
+    </div>
+    <p class="zx-fila-meta" style="margin-top:12px;">Los límites son los del plan ${escaparHtml(PLAN.nombre)} de Supabase. La cifra de la base de datos puede diferir un poco de la que muestra el panel de Supabase. ${historial.length} foto${historial.length === 1 ? '' : 's'} diaria${historial.length === 1 ? '' : 's'} guardada${historial.length === 1 ? '' : 's'} (desde ${historial.length ? new Date(historial[0].fecha + 'T12:00:00').toLocaleDateString('es-MX') : '—'}).</p>`;
 }
 
 // ---------- Quejas abiertas ----------

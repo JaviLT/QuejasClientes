@@ -152,6 +152,16 @@ Todo botón que dispara un cambio de etapa sobre una queja (aceptar, rechazar, m
 - Nota técnica: en módulos con `await` de nivel superior, las constantes y variables que usan las funciones deben declararse ANTES del primer `await` (o ser `function`); si no, falla con "Cannot access … before initialization".
 - Sin cambios en la base de datos.
 
+## Ronda 20 (2 de diciembre de 2026) — v1.19.0
+
+- **Tiempo de dictamen** (`tiempo-dictamen.html` + `assets/js/tiempo-dictamen.js`, clave `tiempo_dictamen`): pantalla asignable pensada para la gerencia de Calidad. Mide desde "Muestra recibida" (inicio de la etapa `Dictamen` en `tempos`) hasta que se acepta o se rechaza el dictamen (ambos cuentan), en días naturales. Indicadores (promedio, más rápido, más lento, dictaminadas), filtro de mes (por defecto el actual, mes del dictamen), tabla por queja con folio enlazado y una tarjeta de quejas en espera de dictamen. Para que solo la vea ella: crear un rol (p. ej. "Gerente de Calidad") en Roles con las pantallas de Calidad más esta. Ocultar la pantalla no es un candado de datos (las fechas de etapa salen en "Ver detalles" para todos).
+- **Tiempos solo Admin:** `tiempos` pasa a `PANTALLAS_SOLO_ADMIN` (menú Administración). `pantallasDePerfil` ya no le da pantallas solo-admin a otros roles aunque la base las traiga. La migración quita `tiempos` de los roles que no son Administrador (hoy solo `super`).
+- **Gráficas:** datos de ejemplo por queja (`generarQuejasEjemplo`, misma forma que se necesitará con datos reales) y filtros de año y mes (por defecto el actual), tipo, cliente, persona que levantó la queja, defecto y etapa, con "Restablecer filtros". Las barras muestran su número sin pasar el mouse (plugin propio `etiquetasValor`, sin librerías nuevas). "Quejas por mes" ahora es de barras; clic en una barra de mes, etapa, tipo, cliente o defecto activa ese filtro (otro clic lo quita); cada gráfica ignora su propio filtro. La lista de defectos es PROVISIONAL (`DEFECTOS_EJEMPLO`): se reemplaza cuando se defina el catálogo real.
+- **Administrador → Espacio en Supabase** (`admin.js`, límites del plan en `PLAN`, hoy Free: 500 MB base de datos y 1 GB archivos): barras de uso, ritmo de crecimiento y proyección de cuándo se llena, archivos subidos por mes y tablas más grandes. Datos de la función `admin_uso_espacio()` (solo Admin) e historial diario `uso_espacio_historial` (foto con pg_cron a las 06:00 UTC y cada vez que Admin abre la pantalla).
+- Encabezado: la marca ya no se parte en dos líneas y la cápsula del Admin cabe en una (menos relleno por botón; nombre de usuario oculto entre 1000 y 1360 px).
+- **Base de datos:** migración `20261201170000_ronda20_tiempo_dictamen_espacio.sql` (check de pantallas, quitar `tiempos` a roles no admin, historial de espacio, funciones y tarea de pg_cron). Al entregar esta versión la migración estaba PENDIENTE de correrse (el conector de Supabase no mostró la ventana de aprobación): hay que ejecutarla en el SQL Editor de Supabase.
+- Pendiente de definir: catálogo de defectos en el dictamen (el usuario enviará la lista).
+
 ## Pendientes conocidos
 
 - Activar "Leaked Password Protection" en el dashboard de Supabase (Authentication → Providers) — no se puede hacer por SQL/migración.
