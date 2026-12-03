@@ -4,6 +4,11 @@ import { tituloQueja, botonDetalle, establecerRolActual } from './detalle.js';
 import { subirAdjuntos } from './adjuntos.js';
 import { crearSelectorArchivos } from './selector-archivos.js';
 import { exportarDictamenPdf } from './pdf-dictamen.js';
+import { DEFECTOS, cargarDefectos, defectoDelCatalogo } from './defectos.js';
+
+// Defectos del catálogo para la "Desviación reportada" del dictamen. Va ANTES del primer await del módulo
+// (si no, queda en zona muerta temporal); se refresca desde la base en cargarTodo().
+let listaDefectos = DEFECTOS;
 
 const sesion = await exigirSesion(null, 'calidad');
 if (sesion) {
@@ -270,7 +275,8 @@ function abrirModalDictamen(id, folio) {
         </div>
         <div class="zx-campo">
           <label>Desviación reportada</label>
-          <input type="text" data-desviacion />
+          <input type="text" data-desviacion list="zx-lista-defectos" placeholder="Escribe para buscar el defecto…" autocomplete="off" />
+          <datalist id="zx-lista-defectos">${listaDefectos.map((d) => `<option value="${escaparHtml(d)}"></option>`).join('')}</datalist>
         </div>
       </div>
 
@@ -346,6 +352,16 @@ function abrirModalDictamen(id, folio) {
         return;
       }
 
+      // La desviación reportada se elige del catálogo de defectos (se puede escribir para buscar). Es opcional,
+      // pero si se escribe algo tiene que ser un defecto de la lista.
+      const escrito = modal.querySelector('[data-desviacion]').value.trim();
+      const desviacion = escrito ? defectoDelCatalogo(escrito, listaDefectos) : '';
+      if (escrito && !desviacion) {
+        mostrarMensaje('La desviación reportada tiene que ser un defecto de la lista. Escribe para buscarlo y elígelo.', false);
+        modal.querySelector('[data-desviacion]').focus();
+        return;
+      }
+
       const mensajeConfirmacion = aceptar
         ? `¿Confirmas registrar este dictamen de ${folio} como ACEPTADO? La queja avanzará a espera de recolección.`
         : `¿Confirmas registrar este dictamen de ${folio} como RECHAZADO? La queja quedará cerrada como rechazada.`;
@@ -372,7 +388,7 @@ function abrirModalDictamen(id, folio) {
       const p_dictamen = {
         tipo_accion: modal.querySelector('[data-tipo-accion]:checked').value,
         cantidad: modal.querySelector('[data-cantidad]').value.trim(),
-        desviacion_reportada: modal.querySelector('[data-desviacion]').value.trim(),
+        desviacion_reportada: desviacion,
         descripcion_problema: descripcion,
         identificacion_causa_raiz: modal.querySelector('[data-causa-raiz]').value.trim(),
         comentarios_medidas: modal.querySelector('[data-comentarios-medidas]').value.trim(),
@@ -407,6 +423,7 @@ function abrirModalDictamen(id, folio) {
 }
 
 async function cargarTodo() {
+  listaDefectos = await cargarDefectos();
   await renderizarSimple('lista-muestra', 'c-muestra', 'esperando_muestra', `
     <button class="zx-btn zx-btn-secundario zx-btn-sm" data-accion="muestra_recibida">Muestra recibida</button>
   `);

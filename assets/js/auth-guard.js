@@ -42,6 +42,18 @@ export async function exigirSesion(rolesPermitidos = null, pantalla = null) {
   // Roles de los que la persona puede ejecutar acciones: el suyo + los que le dio el admin en Roles ("actúa como").
   perfil.actuaComo = [perfil.rol, ...(perfil.roles?.actua_como || [])];
 
+  // Quejas que puede ver en Comercial y Quejas cerradas:
+  //  - veTodasQuejas: Admin, o un rol con la casilla "Ve todas las quejas" (p. ej. "Gerente Comercial", ver Roles).
+  //    La columna roles.ve_todas_quejas llega con la migración de la ronda 21; si todavía no existe, se queda en false.
+  //  - soloSusQuejas: quien actúa SOLO como Comercial (no como Calidad ni CEDIS) y no ve todas: solo ve las que él registró.
+  //  Es un filtro de pantalla: en la base de datos todos los roles con sesión pueden leer las quejas (también lo necesitan Gráficas y los detalles).
+  perfil.veTodasQuejas = perfil.rol === 'admin';
+  if (!perfil.veTodasQuejas && !['calidad', 'cedis'].includes(perfil.rol)) {
+    const { data: r } = await supabase.from('roles').select('ve_todas_quejas').eq('clave', perfil.rol).maybeSingle();
+    perfil.veTodasQuejas = !!r?.ve_todas_quejas;
+  }
+  perfil.soloSusQuejas = !perfil.veTodasQuejas && perfil.actuaComo.includes('comercial') && !perfil.actuaComo.includes('calidad') && !perfil.actuaComo.includes('cedis');
+
   if (rolesPermitidos && !rolesPermitidos.includes(perfil.rol)) {
     mostrarBloqueo('Tu cuenta no tiene acceso a esta pantalla.');
     return null;

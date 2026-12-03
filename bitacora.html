@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{if(localStorage.getItem('zx-tema')==='oscuro')document.documentElement.setAttribute('data-tema','oscuro');}catch(e){}})();</script>
+<title>Quejas de Clientes — Bitácora</title>
+<link rel="icon" href="assets/img/logo-zx.png" />
+<link rel="stylesheet" href="assets/css/estilos.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js" integrity="sha384-BWcjm9OdFth9TbhCxZPdm+gAOUMAzQy9nmTs12ioXdCcbVnJaPMn+fMUoQCLt60R" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header id="zx-encabezado"></header>
+
+  <main class="zx-contenedor">
+    <div id="zx-mensaje" class="zx-mensaje zx-oculto"></div>
+
+    <div class="zx-tarjeta">
+      <h2>Bitácora <span id="c-movimientos" class="zx-contador">0</span></h2>
+      <p class="zx-fila-meta" style="margin-top:-6px;">Qué se movió en la aplicación, quién lo hizo y cuándo. Registra movimientos de datos (altas, cambios y bajas), no los inicios de sesión. Solo la ve el Administrador.</p>
+      <div class="zx-filtros-tiempos">
+        <input type="search" id="filtro-texto" placeholder="Buscar en lo que se hizo (folio, cliente, archivo…)" autocomplete="off" style="min-width:340px;" />
+        <select id="filtro-usuario" aria-label="Quién"><option value="">Todas las personas</option></select>
+        <select id="filtro-modulo" aria-label="Módulo"><option value="">Todos los módulos</option></select>
+        <select id="filtro-accion" aria-label="Acción">
+          <option value="">Todas las acciones</option>
+          <option value="crear">Altas</option>
+          <option value="editar">Cambios</option>
+          <option value="eliminar">Bajas</option>
+        </select>
+        <label class="zx-filtro-fecha">Desde <input type="date" id="filtro-desde" /></label>
+        <label class="zx-filtro-fecha">Hasta <input type="date" id="filtro-hasta" /></label>
+        <button type="button" class="zx-btn zx-btn-detalle zx-btn-sm" id="btn-limpiar">Limpiar filtros</button>
+      </div>
+      <div class="zx-tabla-tiempos-envoltura">
+        <table class="zx-tabla-tiempos zx-tabla-bitacora" id="tabla-bitacora"></table>
+      </div>
+      <div class="zx-bitacora-mas">
+        <button type="button" class="zx-btn zx-btn-secundario zx-btn-sm zx-oculto" id="btn-mas">Cargar más</button>
+        <span class="zx-fila-meta" id="bitacora-estado"></span>
+      </div>
+    </div>
+
+    <div class="zx-nota-metodologica" id="zx-nota-metodologica">
+      <strong>Nota metodológica.</strong> La bitácora la llenan automáticamente la base de datos cada vez que se crea, cambia o borra información de
+      quejas, dictámenes, recolecciones, archivos, usuarios, roles y catálogos; no se puede editar desde la aplicación. Las acciones hechas directamente
+      en Supabase (por ejemplo desde el SQL Editor) aparecen como «Sistema». Las fechas se muestran en tu hora local.
+    </div>
+  </main>
+
+  <footer class="zx-pie">Quejas de Clientes — Zubex</footer>
+
+  <script type="module" src="assets/js/bitacora.js"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@
 // Al dar clic en una barra de "Quejas por mes", "por etapa", "por tipo", "clientes" o "defectos" se activa ese filtro
 // (otro clic en la misma barra lo quita). Cada gráfica ignora SU PROPIO filtro para seguir mostrando todas sus barras.
 import { exigirSesion, pintarEncabezado } from './auth-guard.js';
+import { DEFECTOS } from './defectos.js';
 
 const USAR_DATOS_REALES = false;
 
@@ -19,8 +20,8 @@ const NOMBRES_MES_LARGO = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio'
 const ETAPAS_ABIERTAS = ['Esperando muestra', 'Dictamen en proceso', 'Espera de recolección', 'Folio generado', 'Enviado a planta', 'Revisión en proceso', 'NC creada'];
 // Etapas medidas en Tiempos (mismos nombres visibles que la pantalla Tiempos).
 const ETAPAS_TIEMPO = ['Muestra recibida', 'Dictamen realizado', 'Material recibido en CEDIS', 'Material en planta', 'Revisión', 'Nota de crédito recibida'];
-// Lista PROVISIONAL de defectos de ejemplo: se reemplaza por el catálogo real cuando se defina.
-const DEFECTOS_EJEMPLO = ['Sellado deficiente', 'Impresión desalineada', 'Medidas fuera de especificación', 'Contaminación', 'Empaque dañado', 'Etiquetado incorrecto', 'Olor', 'Otro'];
+// Defectos: el catálogo real de Calidad (assets/js/defectos.js). Con datos de ejemplo se reparten con pesos al azar.
+const DEFECTOS_EJEMPLO = DEFECTOS;
 
 const POR_DEFECTO = { anio: hoy.getFullYear(), mes: hoy.getMonth(), tipo: null, cliente: null, persona: null, defecto: null, etapa: null };
 const filtros = { ...POR_DEFECTO };
@@ -78,7 +79,7 @@ function generarQuejasEjemplo() {
           tipo: elegir(tipos, [46, 22, 20, 12]),
           cliente: elegir(clientes, [20, 17, 14, 12, 10, 8, 7, 6, 4, 3]),
           persona: elegir(personas, [30, 24, 20, 16, 10]),
-          defecto: elegir(DEFECTOS_EJEMPLO, [22, 18, 15, 12, 10, 8, 6, 5]),
+          defecto: elegir(DEFECTOS_EJEMPLO, DEFECTOS_EJEMPLO.map((_, i) => 1 + ((i * 7) % 11) ** 2)),
           etapa: 'Cerrada', procede: null, diasEtapas: [],
         };
         // Las quejas recientes tienen más probabilidad de seguir abiertas.
@@ -328,14 +329,16 @@ function pintar() {
     options: horizontal('Quejas', alClicBarra('cliente', top.map(([c]) => c))),
   });
 
-  // 5) Defectos más frecuentes (ignora el filtro de defecto), de mayor a menor
+  // 5) Defectos más frecuentes: top 10 (el catálogo tiene decenas); si hay un defecto elegido que no está en el top, se agrega
   const baseDefecto = quejas.filter((q) => pasa(q, ['defecto']));
   const defectos = [...new Set(quejas.map((q) => q.defecto))];
-  const cuentaDefecto = defectos.map((d) => [d, baseDefecto.filter((q) => q.defecto === d).length]).sort((a, b) => b[1] - a[1]);
+  const cuentaDefecto = defectos.map((d) => [d, baseDefecto.filter((q) => q.defecto === d).length]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'));
+  let topDefectos = cuentaDefecto.slice(0, 10);
+  if (filtros.defecto && !topDefectos.some(([d]) => d === filtros.defecto)) topDefectos = [...topDefectos.slice(0, 9), cuentaDefecto.find(([d]) => d === filtros.defecto)];
   nueva('g-defecto', {
     type: 'bar',
-    data: { labels: cuentaDefecto.map(([d]) => d), datasets: [{ label: 'Quejas', data: cuentaDefecto.map(([, n]) => n), backgroundColor: colores(cuentaDefecto.map(([d]) => d), filtros.defecto, acento), borderRadius: 4 }] },
-    options: horizontal('Quejas', alClicBarra('defecto', cuentaDefecto.map(([d]) => d))),
+    data: { labels: topDefectos.map(([d]) => d), datasets: [{ label: 'Quejas', data: topDefectos.map(([, n]) => n), backgroundColor: colores(topDefectos.map(([d]) => d), filtros.defecto, acento), borderRadius: 4 }] },
+    options: horizontal('Quejas', alClicBarra('defecto', topDefectos.map(([d]) => d))),
   });
 
   // 6) Tiempo promedio por etapa (todos los filtros)
@@ -363,7 +366,7 @@ function pintar() {
   const nota = document.getElementById('zx-nota-metodologica');
   nota.innerHTML = `<strong>Nota metodológica.</strong> ${USAR_DATOS_REALES
     ? 'Las cifras salen de las quejas registradas en la plataforma. Se cuentan por fecha de registro; el tiempo de cierre promedia solo las quejas ya cerradas.'
-    : 'Todas las cifras son ficticias y se generan en la pantalla; no se leen ni se guardan quejas reales. La lista de defectos es provisional. Con datos reales, cada rol verá las cifras de toda la empresa.'}
+    : 'Todas las cifras son ficticias y se generan en la pantalla; no se leen ni se guardan quejas reales. Con datos reales, cada rol verá las cifras de toda la empresa.'}
     Las quejas se cuentan por fecha de registro. "Quejas abiertas por etapa" muestra dónde están hoy las quejas que cumplen los filtros. El periodo anterior de los indicadores es el mes previo (si hay mes elegido) o el año previo.
     <br>Generado: ${new Date().toLocaleDateString('es-MX')}`;
 }

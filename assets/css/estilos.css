@@ -852,3 +852,15 @@ html[data-tema="oscuro"] .zx-aviso-ejemplo { background: #3a3210; color: #fde68a
 .zx-barra-espacio-relleno.zx-barra-peligro { background: var(--zx-peligro); }
 .zx-espacio-bloque .zx-fila-meta { margin-top: 6px; }
 @media (max-width: 900px) { .zx-espacio-grid { grid-template-columns: 1fr; } }
+
+
+/* ---------- Ronda 21 (2 de diciembre de 2026): Bitácora ---------- */
+.zx-filtro-fecha { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--zx-texto-suave); }
+.zx-filtro-fecha input { min-width: 0; }
+.zx-tabla-bitacora td.zx-bit-resumen { white-space: normal; min-width: 280px; max-width: 520px; }
+.zx-bitacora-mas { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.zx-etq-accion { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: var(--zx-fondo-azul); color: var(--zx-primario); }
+.zx-accion-crear { background: #dcfce7; color: #166534; }
+.zx-accion-eliminar { background: #fee2e2; color: #991b1b; }
+.zx-bit-detalle td { background: var(--zx-fondo-azul); white-space: normal; }
+.zx-bit-detalle pre { margin: 0; font: 0.78rem/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; color: var(--zx-texto); }

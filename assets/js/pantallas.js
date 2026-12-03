@@ -1,7 +1,7 @@
 // ZX · Procesos — catálogo de pantallas de la app. Es la única lista que usan el encabezado, la
 // pantalla Roles y el login. Las claves son las mismas que acepta la columna roles.pantallas de la
 // base de datos (check): solo las pantallas "asignables" pueden dárseles a un rol; las pantallas
-// "solo admin" (Administrador, Tiempos, Usuarios, Roles) las ve únicamente el rol Administrador.
+// "solo admin" (Administrador, Tiempos, Bitácora, Usuarios, Roles) las ve únicamente el rol Administrador.
 
 export const PANTALLAS_ASIGNABLES = [
   { clave: 'comercial',       href: 'comercial.html',       etiqueta: 'Comercial',       rolNativo: 'comercial' },
@@ -15,6 +15,7 @@ export const PANTALLAS_ASIGNABLES = [
 export const PANTALLAS_SOLO_ADMIN = [
   { clave: 'admin',    href: 'admin.html',    etiqueta: 'Administrador' },
   { clave: 'tiempos',  href: 'tiempos.html',  etiqueta: 'Tiempos' },
+  { clave: 'bitacora', href: 'bitacora.html', etiqueta: 'Bitácora' },
   { clave: 'usuarios', href: 'usuarios.html', etiqueta: 'Usuarios' },
   { clave: 'roles',    href: 'roles.html',    etiqueta: 'Roles' },
 ];

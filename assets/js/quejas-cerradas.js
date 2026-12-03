@@ -10,6 +10,9 @@ import { botonDetalle, establecerRolActual, ESTADOS_TERMINALES, nombreEtapaVisib
 import { botonDescargarPdf, activarBotonesPdf } from './pdf-dictamen.js';
 
 let esAdmin = false;
+// Comercial (sin "Ve todas las quejas") solo ve las cerradas que él registró; el resto de los roles ve todas.
+let soloPropias = false;
+let usuarioId = null;
 
 // Quejas cerradas cargadas y filtros. Van ANTES del primer await del módulo (si no, quedan en
 // zona muerta temporal). Los filtros se aplican en pantalla y se conservan en las actualizaciones en vivo.
@@ -32,6 +35,9 @@ const fechaCorta = (iso) => new Date(iso).toLocaleDateString('es-MX');
 const sesion = await exigirSesion(null, 'quejas_cerradas');
 if (sesion) {
   esAdmin = sesion.perfil.rol === 'admin';
+  soloPropias = !!sesion.perfil.soloSusQuejas;
+  usuarioId = sesion.session.user.id;
+  if (soloPropias) document.getElementById('filtro-persona').hidden = true;
   establecerRolActual(sesion.perfil.rol);
   pintarEncabezado(sesion.perfil, 'Quejas cerradas');
 
@@ -52,16 +58,17 @@ function mostrarMensaje(texto, ok) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// Todas las quejas cerradas de la empresa, sin filtrar por quién la creó ni por rol. Se muestran
+// Quejas cerradas: todas las de la empresa, salvo para quien actúa solo como Comercial (sin "Ve todas las quejas"), que ve las suyas. Se muestran
 // por defecto solo las del mes actual; el filtro de mes permite ver otros. El mes se toma de la
 // FECHA DE CIERRE: la fecha en que terminó la última etapa registrada (tempos.fin); si una queja
 // no tiene etapas registradas (p. ej. datos de demostración), se usa su fecha de creación.
 async function cargarQuejasCerradas() {
-  const { data, error } = await supabase
+  let consulta = supabase
     .from('quejas')
     .select('id, folio, cliente, tipo_queja, estado, creada_en, catalogo_estados(etiqueta), profiles!quejas_creada_por_fkey(nombre_completo)')
-    .in('estado', ESTADOS_TERMINALES)
-    .order('creada_en', { ascending: false });
+    .in('estado', ESTADOS_TERMINALES);
+  if (soloPropias) consulta = consulta.eq('creada_por', usuarioId);
+  const { data, error } = await consulta.order('creada_en', { ascending: false });
 
   const contenedor = document.getElementById('lista-cerradas-todas');
   if (error) {

@@ -59,10 +59,13 @@ if (sesion) {
 }
 
 async function cargarRoles() {
-  const [rr, rp] = await Promise.all([
-    supabase.from('roles').select('clave, nombre, pantallas, actua_como, es_sistema').order('es_sistema', { ascending: false }).order('nombre'),
+  const consultaRoles = (columnas) => supabase.from('roles').select(columnas).order('es_sistema', { ascending: false }).order('nombre');
+  let [rr, rp] = await Promise.all([
+    consultaRoles('clave, nombre, pantallas, actua_como, es_sistema, ve_todas_quejas'),
     supabase.from('profiles').select('rol'),
   ]);
+  // La columna ve_todas_quejas llega con la migración de la ronda 21: si todavía no existe, se lee sin ella.
+  if (rr.error && /ve_todas_quejas/.test(rr.error.message)) rr = await consultaRoles('clave, nombre, pantallas, actua_como, es_sistema');
   const cont = document.getElementById('lista-roles');
   if (rr.error) { cont.innerHTML = `<p class="zx-vacio">${escaparHtml(rr.error.message)}</p>`; return; }
 
@@ -83,9 +86,10 @@ async function cargarRoles() {
         </span>
       </div>
       ${esAdmin
-        ? '<p class="zx-fila-meta" style="margin:10px 0 0;">Ve Administrador, Usuarios, Roles, Tiempos y Quejas cerradas. No se puede modificar.</p>'
+        ? '<p class="zx-fila-meta" style="margin:10px 0 0;">Ve Administrador, Tiempos, Bitácora, Usuarios, Roles y las demás pantallas. No se puede modificar.</p>'
         : `<div class="zx-rol-pantallas">${casillas('r', r.pantallas)}</div>
-           ${r.es_sistema ? '' : `<p class="zx-fila-meta" style="margin:0 0 4px;">Puede ejecutar acciones como:</p><div class="zx-rol-pantallas" style="margin-top:4px;">${casillasActua(r.actua_como || [])}</div>`}
+           ${r.es_sistema ? '' : `<p class="zx-fila-meta" style="margin:0 0 4px;">Puede ejecutar acciones como:</p><div class="zx-rol-pantallas" style="margin-top:4px;">${casillasActua(r.actua_como || [])}</div>
+           <p class="zx-fila-meta" style="margin:8px 0 4px;">Quejas que ve en Comercial y Quejas cerradas:</p><div class="zx-rol-pantallas" style="margin-top:4px;"><label><input type="checkbox" data-vetodas data-original="${r.ve_todas_quejas ? '1' : '0'}" ${r.ve_todas_quejas ? 'checked' : ''} /> Ve todas las quejas</label></div>`}
            <div class="zx-rol-acciones">
              <button type="button" class="zx-btn zx-btn-primario zx-btn-sm" data-accion="guardar">Guardar pantallas</button>
              ${r.es_sistema ? '' : `<button type="button" class="zx-btn zx-btn-peligro zx-btn-sm" data-accion="borrar" data-personas="${n}">Borrar rol</button>`}
@@ -107,6 +111,9 @@ document.getElementById('lista-roles').addEventListener('click', async (e) => {
     if (tarjeta.querySelector('input[data-actua]')) {
       cambios.actua_como = [...tarjeta.querySelectorAll('input[data-actua]:checked')].map((i) => i.dataset.actua);
     }
+    // Solo se manda ve_todas_quejas si se cambió (así guardar pantallas no depende de que la columna ya exista).
+    const vetodas = tarjeta.querySelector('input[data-vetodas]');
+    if (vetodas && (vetodas.checked ? '1' : '0') !== vetodas.dataset.original) cambios.ve_todas_quejas = vetodas.checked;
     btn.disabled = true;
     const { data, error } = await supabase.from('roles').update(cambios).eq('clave', clave).select('clave');
     if (error || !data || data.length === 0) mostrarMensaje('No se pudo guardar: ' + (error?.message || 'sin permiso'), false);
@@ -140,7 +147,9 @@ document.getElementById('zx-form-rol').addEventListener('submit', async (e) => {
   }
   const btn = document.getElementById('zx-btn-crear-rol');
   btn.disabled = true;
-  const { error } = await supabase.from('roles').insert({ clave, nombre, pantallas, actua_como, es_sistema: false });
+  const nuevo = { clave, nombre, pantallas, actua_como, es_sistema: false };
+  if (document.getElementById('nuevo-rol-vetodas').checked) nuevo.ve_todas_quejas = true;
+  const { error } = await supabase.from('roles').insert(nuevo);
   btn.disabled = false;
   if (error) {
     mostrarMensaje(/duplicate|unique/i.test(error.message) ? `Ya existe un rol con ese nombre.` : 'No se pudo crear el rol: ' + error.message, false);
@@ -148,6 +157,6 @@ document.getElementById('zx-form-rol').addEventListener('submit', async (e) => {
   }
   mostrarMensaje(`Rol "${nombre}" creado. Ya puedes asignarlo en Usuarios.`, true);
   e.target.reset();
-  document.querySelectorAll('#nuevo-rol-pantallas input, #nuevo-rol-actua input').forEach((i) => { i.checked = false; });
+  document.querySelectorAll('#nuevo-rol-pantallas input, #nuevo-rol-actua input, #nuevo-rol-vetodas').forEach((i) => { i.checked = false; });
   await cargarRoles();
 });
