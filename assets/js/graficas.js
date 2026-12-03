@@ -1,15 +1,12 @@
-// Pantalla Gráficas (visible para todos los roles). Por ahora usa DATOS DE EJEMPLO generados aquí mismo:
-// no se leen ni se guardan quejas reales. Para pasar a datos reales basta cambiar USAR_DATOS_REALES a true
-// y completar obtenerDatosReales(): debe devolver una lista de quejas con la MISMA forma que cada elemento de
-// generarQuejasEjemplo() (ver ese objeto). Todo lo demás (filtros, gráficas, indicadores) se calcula desde esa lista.
+// Pantalla Gráficas (visible para todos los roles). Lee las quejas REALES de la plataforma (quejas + dictámenes + tiempos
+// por etapa + persona que las levantó) y todas las cifras se calculan en la pantalla desde esa lista (ver cargarDatosReales,
+// que arma un objeto por queja: { anio, mes, tipo, cliente, persona, defecto, etapa, procede, diasEtapas }).
 //
 // Filtros: año y mes (por defecto el actual), tipo de queja, cliente, persona que levantó la queja, defecto y etapa.
 // Al dar clic en una barra de "Quejas por mes", "por etapa", "por tipo", "clientes" o "defectos" se activa ese filtro
 // (otro clic en la misma barra lo quita). Cada gráfica ignora SU PROPIO filtro para seguir mostrando todas sus barras.
-import { exigirSesion, pintarEncabezado } from './auth-guard.js';
-import { DEFECTOS } from './defectos.js';
-
-const USAR_DATOS_REALES = false;
+import { supabase } from './supabase-client.js';
+import { exigirSesion, pintarEncabezado, nombreVisible } from './auth-guard.js';
 
 // Estas declaraciones van ANTES del primer await del módulo (si no, quedan en zona muerta temporal).
 const graficas = []; // gráficas dibujadas (se destruyen antes de redibujar)
@@ -20,84 +17,85 @@ const NOMBRES_MES_LARGO = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio'
 const ETAPAS_ABIERTAS = ['Esperando muestra', 'Dictamen en proceso', 'Espera de recolección', 'Folio generado', 'Enviado a planta', 'Revisión en proceso', 'NC creada'];
 // Etapas medidas en Tiempos (mismos nombres visibles que la pantalla Tiempos).
 const ETAPAS_TIEMPO = ['Muestra recibida', 'Dictamen realizado', 'Material recibido en CEDIS', 'Material en planta', 'Revisión', 'Nota de crédito recibida'];
-// Defectos: el catálogo real de Calidad (assets/js/defectos.js). Con datos de ejemplo se reparten con pesos al azar.
-const DEFECTOS_EJEMPLO = DEFECTOS;
+// Estado de la base de datos → etapa que se muestra. Cualquier estado que no esté aquí (cerrada y las rechazadas) cuenta como "Cerrada".
+const ETAPA_POR_ESTADO = {
+  nueva: 'Esperando muestra', esperando_muestra: 'Esperando muestra', dictamen_pendiente: 'Dictamen en proceso',
+  espera_recoleccion: 'Espera de recolección', folio_generado: 'Folio generado', enviado_planta: 'Enviado a planta',
+  revision_pendiente: 'Revisión en proceso', nc_creada: 'NC creada',
+};
+// Nombre con que cada etapa se guarda en la tabla tempos → posición en ETAPAS_TIEMPO.
+const POSICION_TEMPO = { 'Espera de muestra': 0, 'Dictamen': 1, 'Recolección': 2, 'Material en planta': 3, 'Revisión': 4, 'Nota de crédito': 5 };
+const SIN_DICTAMEN = 'Sin dictamen';
+const SIN_DEFECTO = 'Sin defecto indicado';
 
 const POR_DEFECTO = { anio: hoy.getFullYear(), mes: hoy.getMonth(), tipo: null, cliente: null, persona: null, defecto: null, etapa: null };
 const filtros = { ...POR_DEFECTO };
 let quejas = [];
 
-async function obtenerDatosReales() {
-  // Pendiente: leer las quejas reales (tabla quejas + dictamen + tempos) y devolver objetos con la forma de
-  // generarQuejasEjemplo(): { anio, mes, tipo, cliente, persona, defecto, etapa, procede, diasEtapas }.
-  throw new Error('Los datos reales de Gráficas todavía no están conectados.');
-}
-
-// ---------- Datos de ejemplo (siempre los mismos: generador con semilla fija) ----------
-function generador(semilla) {
-  let a = semilla;
-  return () => {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+/** Trae todas las filas de una consulta, de 1000 en 1000 (Supabase entrega máximo 1000 por petición). */
+async function traerTodo(construir) {
+  const filas = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await construir().range(desde, desde + 999);
+    if (error) throw error;
+    filas.push(...data);
+    if (data.length < 1000) break;
+  }
+  return filas;
 }
 
 /**
- * Una queja de ejemplo = {
- *   anio, mes (0-11), tipo, cliente, persona (quien la levantó), defecto,
- *   etapa: una de ETAPAS_ABIERTAS si sigue abierta, o 'Cerrada',
- *   procede: true/false si ya hay dictamen (false = rechazado), null si todavía no hay dictamen,
- *   diasEtapas: días que duró cada etapa ya terminada, en el orden de ETAPAS_TIEMPO (las que faltan no aparecen).
+ * Una queja = {
+ *   anio, mes (0-11) por fecha de registro, tipo, cliente, persona (quien la levantó), defecto (desviación del dictamen,
+ *   "Sin dictamen" si todavía no hay),
+ *   etapa: una de ETAPAS_ABIERTAS si sigue abierta, o 'Cerrada' (cerrada o rechazada),
+ *   procede: true/false según el dictamen (false = rechazado), null si todavía no hay dictamen,
+ *   diasEtapas: 6 posiciones en el orden de ETAPAS_TIEMPO con los días de cada etapa ya terminada (null si no ha terminado).
  * }
  */
-function generarQuejasEjemplo() {
-  const azar = generador(2026);
-  const entre = (min, max) => Math.round(min + azar() * (max - min));
-  const elegir = (valores, pesos) => {
-    let r = azar() * pesos.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < valores.length; i++) { r -= pesos[i]; if (r < 0) return valores[i]; }
-    return valores[valores.length - 1];
-  };
-  const tipos = ['Producto', 'Servicio', 'Logística', 'Producción'];
-  const clientes = ['Alimentos del Norte', 'Distribuidora Aurora', 'Panificadora Sol', 'Lácteos Monterrey', 'Empacadora Delta', 'Frutas Selectas', 'Congelados Polar', 'Comercial Pacífico', 'Granos y Semillas', 'Botanas del Valle'];
-  const personas = ['Laura Méndez', 'Roberto Salinas', 'Ana Treviño', 'Diego Herrera', 'Marcela Fuentes'];
-  const diasBase = [2.4, 4.1, 3.2, 2.6, 3.8, 1.9];
-  // Cuántas etapas ya terminaron según dónde está la queja.
-  const terminadas = { 'Esperando muestra': 0, 'Dictamen en proceso': 1, 'Espera de recolección': 2, 'Folio generado': 2, 'Enviado a planta': 3, 'Revisión en proceso': 4, 'NC creada': 5 };
+async function cargarDatosReales() {
+  const [filasQuejas, filasDictamenes, filasTempos] = await Promise.all([
+    traerTodo(() => supabase.from('quejas')
+      .select('id, tipo_queja, cliente, estado, creada_en, profiles!quejas_creada_por_fkey(nombre_completo)')
+      .order('creada_en', { ascending: true }).order('id', { ascending: true })),
+    traerTodo(() => supabase.from('dictamenes')
+      .select('id, queja_id, desviacion_reportada, aceptado, creado_en')
+      .order('creado_en', { ascending: true }).order('id', { ascending: true })),
+    traerTodo(() => supabase.from('tempos')
+      .select('id, queja_id, etiqueta, inicio, fin, duracion_ms')
+      .order('creado_en', { ascending: true }).order('id', { ascending: true })),
+  ]);
 
-  const lista = [];
-  for (let anio = hoy.getFullYear() - 1; anio <= hoy.getFullYear(); anio++) {
-    for (let mes = 0; mes < 12; mes++) {
-      if (anio === hoy.getFullYear() && mes > hoy.getMonth()) break;
-      const mesesAtras = (hoy.getFullYear() - anio) * 12 + (hoy.getMonth() - mes);
-      const cuantas = entre(15, 24) + Math.round((24 - mesesAtras) * 0.3);
-      for (let i = 0; i < cuantas; i++) {
-        const q = {
-          anio, mes,
-          tipo: elegir(tipos, [46, 22, 20, 12]),
-          cliente: elegir(clientes, [20, 17, 14, 12, 10, 8, 7, 6, 4, 3]),
-          persona: elegir(personas, [30, 24, 20, 16, 10]),
-          defecto: elegir(DEFECTOS_EJEMPLO, DEFECTOS_EJEMPLO.map((_, i) => 1 + ((i * 7) % 11) ** 2)),
-          etapa: 'Cerrada', procede: null, diasEtapas: [],
-        };
-        // Las quejas recientes tienen más probabilidad de seguir abiertas.
-        const abierta = azar() < (mesesAtras === 0 ? 0.8 : mesesAtras === 1 ? 0.3 : mesesAtras === 2 ? 0.1 : 0.02);
-        const dias = (k) => diasBase.slice(0, k).map((d) => Math.round(d * (0.6 + azar() * 0.9) * 10) / 10);
-        if (abierta) {
-          q.etapa = elegir(ETAPAS_ABIERTAS, [5, 6, 5, 3, 4, 5, 3]);
-          q.diasEtapas = dias(terminadas[q.etapa]);
-          q.procede = terminadas[q.etapa] >= 2 ? true : null;
-        } else {
-          q.procede = azar() < 0.78;
-          q.diasEtapas = dias(q.procede ? 6 : 2); // si el dictamen se rechaza, la queja termina tras 2 etapas
-        }
-        lista.push(q);
-      }
-    }
-  }
-  return lista;
+  const dictamenPorQueja = new Map(); // el último dictamen de cada queja
+  filasDictamenes.forEach((d) => dictamenPorQueja.set(d.queja_id, d));
+  const temposPorQueja = new Map();
+  filasTempos.forEach((t) => {
+    if (!temposPorQueja.has(t.queja_id)) temposPorQueja.set(t.queja_id, []);
+    temposPorQueja.get(t.queja_id).push(t);
+  });
+
+  return filasQuejas.map((q) => {
+    const fecha = new Date(q.creada_en);
+    const dictamen = dictamenPorQueja.get(q.id) || null;
+    const diasEtapas = ETAPAS_TIEMPO.map(() => null);
+    (temposPorQueja.get(q.id) || []).forEach((t) => {
+      const pos = POSICION_TEMPO[t.etiqueta];
+      if (pos === undefined) return;
+      const ms = t.duracion_ms != null ? Number(t.duracion_ms) : (t.fin && t.inicio ? new Date(t.fin) - new Date(t.inicio) : null);
+      if (ms !== null && Number.isFinite(ms)) diasEtapas[pos] = Math.round(Math.max(0, ms) / 864e5 * 100) / 100;
+    });
+    return {
+      anio: fecha.getFullYear(),
+      mes: fecha.getMonth(),
+      tipo: q.tipo_queja || 'Sin tipo',
+      cliente: q.cliente || 'Sin cliente',
+      persona: nombreVisible(q.profiles?.nombre_completo) || 'Sin dato',
+      defecto: dictamen ? (dictamen.desviacion_reportada || SIN_DEFECTO) : SIN_DICTAMEN,
+      etapa: ETAPA_POR_ESTADO[q.estado] || 'Cerrada',
+      procede: dictamen ? !!dictamen.aceptado : (q.estado === 'rechazada_calidad' ? false : null),
+      diasEtapas,
+    };
+  });
 }
 
 // ---------- Filtros ----------
@@ -125,7 +123,7 @@ function prepararFiltros() {
   const llenar = (clave, textoTodos, opciones) => {
     selects[clave]().innerHTML = `<option value="">${textoTodos}</option>` + opciones.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
   };
-  llenar('anio', 'Todos los años', unicos('anio').sort((a, b) => b - a).map((a) => [a, a]));
+  llenar('anio', 'Todos los años', [...new Set([...unicos('anio'), hoy.getFullYear()])].sort((a, b) => b - a).map((a) => [a, a]));
   llenar('mes', 'Todos los meses', NOMBRES_MES_LARGO.map((m, i) => [i, m]));
   llenar('tipo', 'Todos los tipos', unicos('tipo').map((v) => [v, v]));
   llenar('cliente', 'Todos los clientes', unicos('cliente').map((v) => [v, v]));
@@ -179,7 +177,7 @@ function indicadores() {
     return {
       total: lista.length,
       abiertas: lista.filter((q) => q.etapa !== 'Cerrada').length,
-      cierre: promedio(cerradas.map((q) => q.diasEtapas.reduce((a, b) => a + b, 0))),
+      cierre: promedio(cerradas.map((q) => q.diasEtapas.reduce((a, b) => a + (b ?? 0), 0)).filter((d) => d > 0)),
       procede: dictaminadas.length ? Math.round((dictaminadas.filter((q) => q.procede).length / dictaminadas.length) * 100) : null,
     };
   };
@@ -344,7 +342,7 @@ function pintar() {
   // 6) Tiempo promedio por etapa (todos los filtros)
   const filtradas = quejas.filter((q) => pasa(q));
   const diasEtapa = ETAPAS_TIEMPO.map((_, k) => {
-    const p = promedio(filtradas.filter((q) => q.diasEtapas.length > k).map((q) => q.diasEtapas[k]));
+    const p = promedio(filtradas.filter((q) => q.diasEtapas[k] !== null).map((q) => q.diasEtapas[k]));
     return p === null ? 0 : redondear(p);
   });
   nueva('g-tiempo', { type: 'bar', data: { labels: ETAPAS_TIEMPO, datasets: [{ label: 'Días promedio', data: diasEtapa, backgroundColor: azul, borderRadius: 4 }] }, options: vertical('Días') });
@@ -364,10 +362,8 @@ function pintar() {
   });
 
   const nota = document.getElementById('zx-nota-metodologica');
-  nota.innerHTML = `<strong>Nota metodológica.</strong> ${USAR_DATOS_REALES
-    ? 'Las cifras salen de las quejas registradas en la plataforma. Se cuentan por fecha de registro; el tiempo de cierre promedia solo las quejas ya cerradas.'
-    : 'Todas las cifras son ficticias y se generan en la pantalla; no se leen ni se guardan quejas reales. Con datos reales, cada rol verá las cifras de toda la empresa.'}
-    Las quejas se cuentan por fecha de registro. "Quejas abiertas por etapa" muestra dónde están hoy las quejas que cumplen los filtros. El periodo anterior de los indicadores es el mes previo (si hay mes elegido) o el año previo.
+  nota.innerHTML = `<strong>Nota metodológica.</strong> Las cifras salen de las quejas registradas en la plataforma y las ve toda la empresa. Las quejas se cuentan por fecha de registro.
+    "Quejas abiertas por etapa" muestra dónde están hoy las quejas que cumplen los filtros; las rechazadas cuentan como cerradas. El defecto es la desviación capturada en el dictamen ("${SIN_DICTAMEN}" mientras la queja no se dictamina). "Dictámenes que proceden" y la gráfica de dictamen solo cuentan quejas ya dictaminadas. El tiempo por etapa es el promedio de las etapas ya terminadas, en días corridos; el tiempo de cierre suma las etapas de las quejas cerradas. El periodo anterior de los indicadores es el mes previo (si hay mes elegido) o el año previo.
     <br>Generado: ${new Date().toLocaleDateString('es-MX')}`;
 }
 
@@ -398,8 +394,13 @@ function pintarKpis(kpis) {
 const sesion = await exigirSesion(null, 'graficas');
 if (sesion) {
   pintarEncabezado(sesion.perfil, 'Gráficas');
-  quejas = USAR_DATOS_REALES ? await obtenerDatosReales() : generarQuejasEjemplo();
-  if (!USAR_DATOS_REALES) document.getElementById('zx-aviso-ejemplo').classList.remove('zx-oculto');
+  try {
+    quejas = await cargarDatosReales();
+  } catch (error) {
+    const aviso = document.getElementById('zx-mensaje');
+    aviso.textContent = 'No se pudieron cargar las quejas: ' + (error.message || error);
+    aviso.className = 'zx-mensaje zx-mensaje-error';
+  }
   prepararFiltros();
   pintar();
   // Al cambiar entre modo día y noche se redibujan con los colores del tema.

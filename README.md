@@ -170,6 +170,12 @@ Todo botón que dispara un cambio de etapa sobre una queja (aceptar, rechazar, m
 - **Base de datos:** migración `20261202120000_ronda21_gerente_defectos_bitacora.sql` (requiere la de la ronda 20 antes). Se entrega además `SQL-ronda20-y-21.sql` con las dos juntas, probado en Postgres 16 local, para correrse en el SQL Editor de Supabase (el conector de Supabase no muestra la ventana de aprobación, así que no se pudo aplicar desde aquí).
 - Después de correr el SQL: crear/asignar a la gerente de ventas el rol "Gerente Comercial" en Usuarios. Si se borran las quejas de demostración, la bitácora registrará esas bajas (se puede vaciar con `truncate public.bitacora restart identity;` desde el SQL Editor).
 
+## Ronda 22 (3 de diciembre de 2026) — v1.21.0
+
+- **Administrador → Folios sin queja asociada** (`admin.html` + `admin.js`): lista las recolecciones con `queja_id` vacío (las de CEDIS "Folio sin queja" y las que quedaron sueltas al eliminar una queja), con fecha, código, lote, cantidad y si ya se envió a planta. Cada una tiene botón **Eliminar** (con confirmación) que llama a `recoleccion_eliminar(p_id)`: solo Admin y solo si el folio no tiene queja (migración `20261203120000_ronda22_eliminar_folio_sin_queja.sql`). La baja queda en la Bitácora. Si la función aún no existe, la pantalla avisa que falta correr el SQL.
+- **Gráficas con datos reales:** se quitaron los datos de ejemplo, el aviso y el generador. Lee `quejas` (con la persona que la levantó), `dictamenes` y `tempos` (de 1000 en 1000) y arma un objeto por queja con la misma forma de antes. Defecto = desviación del dictamen ("Sin dictamen" si todavía no hay; "Sin defecto indicado" si se dictaminó sin capturarlo). Etapa = estado actual (cerrada y rechazadas cuentan como "Cerrada"). El tiempo por etapa sale de `tempos` (etapas terminadas, días corridos). El año actual siempre aparece en el filtro aunque no haya quejas. Mismos filtros, clic en barras y números en barras.
+- **Base de datos:** solo la función nueva `recoleccion_eliminar`; el archivo `SQL-ronda22.sql` es esa migración, probada en Postgres 16 local (no autorizado para otros roles, rechaza folios con queja, registra en bitácora).
+
 ## Pendientes conocidos
 
 - Activar "Leaked Password Protection" en el dashboard de Supabase (Authentication → Providers) — no se puede hacer por SQL/migración.

@@ -27,7 +27,7 @@ function mostrarMensaje(texto, ok) {
 }
 
 async function cargarTodo() {
-  await Promise.all([cargarEspacio(), cargarQuejas()]);
+  await Promise.all([cargarEspacio(), cargarQuejas(), cargarFolios()]);
 }
 
 // ---------- Espacio en Supabase ----------
@@ -121,6 +121,65 @@ async function cargarQuejas() {
   }
 
   pintarLista('lista-abiertas', 'c-abiertas', data, 'No hay quejas abiertas.');
+}
+
+// ---------- Folios sin queja asociada ----------
+// Recolecciones con queja_id vacío. Solo Admin puede eliminarlas (función recoleccion_eliminar, migración de la ronda 22);
+// el borrado queda registrado en la Bitácora.
+function detalleFolio(r) {
+  const partes = [];
+  if (r.codigo) partes.push('Código ' + r.codigo);
+  if (r.lote_rechazo) partes.push('Lote ' + r.lote_rechazo);
+  if (r.cantidad !== null && r.cantidad !== undefined) partes.push('Cantidad ' + r.cantidad);
+  partes.push(r.enviado_en ? 'Enviado a planta ' + new Date(r.enviado_en).toLocaleString('es-MX') : 'Pendiente de enviar a planta');
+  return partes.map(escaparHtml).join(' · ');
+}
+
+async function cargarFolios() {
+  const { data, error } = await supabase
+    .from('recolecciones')
+    .select('id, folio, generado_en, enviado_en, codigo, cantidad, lote_rechazo')
+    .is('queja_id', null)
+    .order('generado_en', { ascending: false });
+
+  const contenedor = document.getElementById('lista-folios');
+  if (error) {
+    contenedor.innerHTML = `<p class="zx-vacio">${escaparHtml(error.message)}</p>`;
+    return;
+  }
+  document.getElementById('c-folios').textContent = data.length;
+  if (data.length === 0) {
+    contenedor.innerHTML = '<p class="zx-vacio">No hay folios sin queja asociada.</p>';
+    return;
+  }
+  contenedor.innerHTML = data.map((r) => `
+    <div class="zx-fila" data-folio-id="${r.id}">
+      <div class="zx-fila-info">
+        <span class="zx-fila-folio">${escaparHtml(r.folio)}</span>
+        <span class="zx-fila-meta">${new Date(r.generado_en).toLocaleString('es-MX')} · ${detalleFolio(r)}</span>
+      </div>
+      <div class="zx-fila-acciones">
+        <button type="button" class="zx-btn zx-btn-peligro zx-btn-sm" data-accion="eliminar-folio">Eliminar</button>
+      </div>
+    </div>`).join('');
+
+  contenedor.querySelectorAll('[data-accion="eliminar-folio"]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const fila = btn.closest('[data-folio-id]');
+      const folio = fila.querySelector('.zx-fila-folio').textContent;
+      if (!(await confirmarAccion(`¿Eliminar definitivamente el folio ${folio}? Esta acción no se puede deshacer.`, { titulo: 'Eliminar folio', textoConfirmar: 'Eliminar', peligro: true }))) return;
+      btn.disabled = true;
+      const { error: errBorrar } = await supabase.rpc('recoleccion_eliminar', { p_id: fila.getAttribute('data-folio-id') });
+      if (errBorrar) {
+        const falta = /recoleccion_eliminar|schema cache/i.test(errBorrar.message || '');
+        mostrarMensaje(falta ? 'Falta correr el SQL de la ronda 22 en Supabase para poder eliminar folios.' : 'No se pudo eliminar: ' + errBorrar.message, false);
+        btn.disabled = false;
+        return;
+      }
+      mostrarMensaje(`${folio} eliminado.`, true);
+      await cargarFolios();
+    });
+  });
 }
 
 function pintarLista(contenedorId, contadorId, quejas, textoVacio) {
@@ -237,5 +296,6 @@ function escucharCambiosEnVivo() {
     .channel('admin-cambios')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'quejas' }, () => cargarTodo())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tempos' }, () => cargarTodo())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'recolecciones' }, () => cargarFolios())
     .subscribe();
 }
