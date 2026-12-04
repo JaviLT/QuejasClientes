@@ -13,15 +13,13 @@ Solicitud de integración de correo (Microsoft Graph)
    [x] Servicio gratuito en la nube: **Supabase (Edge Function `enviar-correos`)** — anotado en DESVIACIONES.md (D-01, regla M5).
 6. Clasificación de datos de la app (0 / 1 / 2): **2** (la app guarda nombre de cliente, producto y lote de las quejas). El **correo no lleva datos del cliente**: solo folio de la queja y un enlace con identificador opaco (M7).
 7. Eventos que disparan correos (una línea por regla de negocio):
-   - Queja nueva registrada por Comercial -> usuarios activos del área Calidad -> una vez por queja
-   - Dictamen aceptado (en espera de recolección) -> usuarios activos del área CEDIS -> una vez por queja
-   - Material enviado a planta -> usuarios activos del área Calidad -> una vez por queja
-   - Nota de crédito creada -> usuarios activos del área Comercial -> una vez por queja
-   - Queja cerrada -> usuarios activos del área Comercial -> una vez por queja
-   - Rechazo en cualquier etapa (calidad, dictamen, revisión, nota de crédito) -> usuarios activos del área Comercial -> una vez por rechazo
-   (Los destinatarios salen de la propia app: personas con el rol del área. Solo se aceptan direcciones @zubex.com.mx.)
-8. Volumen estimado: correos por día **30** (hasta 5 quejas nuevas al día, unos 5 o 6 correos por queja)  /  máximo en un minuto **5**
-   Referencia técnica: un correo por cambio de etapa, con las personas del área en un solo mensaje (tope de 20 destinatarios por correo); 5 reintentos máximo, sin ciclos infinitos; envío de a 10 correos por corrida.
+   - Queja nueva registrada por Comercial -> a.calidad@zubex.com.mx y g.tavera@zubex.com.mx -> una vez por queja
+   - Dictamen ACEPTADO (en espera de recolección; si se rechaza no hay correo) -> auxcedis@zubex.com.mx -> una vez por queja
+   - Material enviado a planta -> a.calidad@zubex.com.mx y g.tavera@zubex.com.mx -> una vez por queja
+   - Queja cerrada -> únicamente la persona que registró la queja -> una vez por queja
+   (Nota de crédito creada y los rechazos NO generan correo. Los destinatarios de los tres primeros avisos los administra el Administrador en la pantalla Correos de la app; solo se aceptan direcciones @zubex.com.mx.)
+8. Volumen estimado: correos por día **20** (hasta 5 quejas nuevas al día, 4 correos por queja)  /  máximo en un minuto **5**
+   Referencia técnica: un correo por aviso, con todos sus destinatarios en un solo mensaje (tope de 20 destinatarios por correo); 5 reintentos máximo, sin ciclos infinitos; envío de a 10 correos por corrida.
 9. Destinatarios:  [x] Solo dominios de Zubex (zubex.com.mx, zubex.com)   [ ] Incluye externos
 10. ¿El correo contendrá datos personales, financieros o de SAP?: No. Solo folio y enlace.
 11. ¿Necesita adjuntos?: No.

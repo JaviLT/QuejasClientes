@@ -17,12 +17,12 @@
 
     <div class="zx-tarjeta">
       <h2>Quién recibe los correos <span id="c-avisos" class="zx-contador">0</span></h2>
-      <p class="zx-fila-meta" style="margin-top:-6px;">Para cada aviso de la aplicación elige los correos de Zubex que lo reciben. Pueden ser personas que no entran a la aplicación. Si un aviso no tiene a nadie configurado, se envía a las personas activas del área que lo atiende (como hasta ahora).</p>
+      <p class="zx-fila-meta" style="margin-top:-6px;">La aplicación solo envía correo en estos cuatro momentos. En los tres primeros eliges los correos de Zubex que lo reciben (pueden ser personas que no entran a la aplicación); si no hay nadie configurado, ese aviso no se envía. El aviso de queja cerrada va únicamente a la persona que registró la queja.</p>
       <div id="lista-avisos"></div>
     </div>
 
     <div class="zx-tarjeta">
-      <h2>Últimos avisos enviados</h2>
+      <h2>Últimos avisos generados</h2>
       <div class="zx-tabla-tiempos-envoltura">
         <table class="zx-tabla-tiempos" id="tabla-enviados"></table>
       </div>
@@ -30,7 +30,7 @@
 
     <div class="zx-nota-metodologica" id="zx-nota-metodologica">
       <strong>Nota metodológica.</strong> Solo se aceptan correos @zubex.com.mx, que se guardan en minúsculas. Los cambios aplican a los avisos nuevos;
-      los que ya estaban en cola conservan sus destinatarios. Cada alta o baja de un correo queda en la Bitácora. El envío real depende de la
+      los que ya estaban en cola conservan sus destinatarios. Los demás movimientos (nota de crédito creada y rechazos) no generan correo. Cada alta o baja de un correo queda en la Bitácora. El envío real depende de la
       configuración del servicio de correo (hoy en modo de prueba hasta que TI lo active). Las fechas se muestran en tu hora local.
     </div>
   </main>

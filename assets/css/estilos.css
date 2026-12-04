@@ -876,3 +876,4 @@ html[data-tema="oscuro"] .zx-aviso-ejemplo { background: #3a3210; color: #fde68a
 .zx-correo-alta input { padding: 8px 10px; border: 1px solid var(--zx-borde-fuerte, #cbd5e1); border-radius: 8px; font: inherit; background: var(--zx-blanco); color: inherit; }
 .zx-correo-alta input[data-correo] { flex: 1 1 260px; min-width: 220px; }
 .zx-correo-alta input[data-nombre] { flex: 0 1 200px; }
+.zx-correo-chip-fijo { padding-right: 12px; background: var(--zx-fondo); color: var(--zx-texto-suave); border: 1px solid var(--zx-borde); }

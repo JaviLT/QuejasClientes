@@ -186,8 +186,15 @@ Todo botón que dispara un cambio de etapa sobre una queja (aceptar, rechazar, m
 - **Base de datos:** migración `20261204120000_ronda23_dictamen_correos_limpieza.sql` (se entrega también como `SQL-ronda23.sql`), probada en Postgres 16 local: defecto obligatorio, configurados vs. respaldo por área, restricciones de correo, bitácora y borrado de las cuentas de prueba.
 - Pendiente del usuario: asignar el rol Gerente Comercial; enviar a TI `SOLICITUD-CORREO.md`/`DESVIACIONES.md`.
 
+## Ronda 24 (5 de diciembre de 2026) — v1.23.0
+
+- **Correos: solo 4 avisos.** (1) Queja nueva → a.calidad@ y g.tavera@; (2) dictamen ACEPTADO (espera de recolección) → auxcedis@; (3) material enviado a planta → a.calidad@ y g.tavera@; (4) queja cerrada → únicamente la persona que registró la queja (`quejas.creada_por` → `profiles.correo`). Nota de crédito creada y los rechazos ya no generan correo. Sin respaldo por área: un aviso sin destinatarios configurados queda `omitido`.
+- **Pantalla Correos** (`correos.html`): muestra solo esos 4 avisos; los tres primeros se administran (agregar/quitar correos @zubex.com.mx) y «Queja cerrada» es fijo. La lista de «últimos avisos» se limita a esos eventos.
+- **Base de datos:** migración `20261205120000_ronda24_correos_solo_cuatro_avisos.sql` (= `SQL-ronda24.sql`; requiere la de la ronda 23): inserta los destinatarios iniciales, borra los de los avisos desactivados, reescribe `correo_encolar()`, marca como `omitido` lo pendiente de avisos desactivados y elimina `correo_areas_por_defecto()`. Probada en Postgres 16 local (los 4 casos, creador sin correo = omitido, NC y rechazos no generan cola).
+- `SOLICITUD-CORREO.md` actualizado con los 4 eventos y destinatarios.
+
 ## Pendientes conocidos
 
 - Activar "Leaked Password Protection" en el dashboard de Supabase (Authentication → Providers) — no se puede hacer por SQL/migración.
-- Capturar en la pantalla **Correos** quién recibe cada aviso antes de conectar el envío real de correo.
+- Confirmar en la pantalla **Correos** los destinatarios (se precargan a.calidad@, g.tavera@ y auxcedis@ @zubex.com.mx) antes de conectar el envío real.
 - Conectar el envío real de avisos (Outlook/M365); hoy `correos_enviados` solo lleva el registro (`estado_envio = 'simulado'`).
