@@ -864,3 +864,15 @@ html[data-tema="oscuro"] .zx-aviso-ejemplo { background: #3a3210; color: #fde68a
 .zx-accion-eliminar { background: #fee2e2; color: #991b1b; }
 .zx-bit-detalle td { background: var(--zx-fondo-azul); white-space: normal; }
 .zx-bit-detalle pre { margin: 0; font: 0.78rem/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; color: var(--zx-texto); }
+
+/* ---------- Pantalla Correos (ronda 23) ---------- */
+.zx-correo-aviso { padding: 14px 0; border-bottom: 1px solid var(--zx-borde); display: grid; gap: 10px; }
+.zx-correo-aviso:last-child { border-bottom: none; }
+.zx-correo-lista { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.zx-correo-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--zx-fondo-azul); color: var(--zx-primario); border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 0.85rem; font-weight: 600; }
+.zx-correo-chip button { border: none; background: transparent; color: inherit; cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0 6px; border-radius: 50%; }
+.zx-correo-chip button:hover { background: rgba(0, 0, 0, 0.12); }
+.zx-correo-alta { display: flex; gap: 8px; flex-wrap: wrap; }
+.zx-correo-alta input { padding: 8px 10px; border: 1px solid var(--zx-borde-fuerte, #cbd5e1); border-radius: 8px; font: inherit; background: var(--zx-blanco); color: inherit; }
+.zx-correo-alta input[data-correo] { flex: 1 1 260px; min-width: 220px; }
+.zx-correo-alta input[data-nombre] { flex: 0 1 200px; }

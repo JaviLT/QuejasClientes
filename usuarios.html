@@ -20,6 +20,18 @@
       <p class="zx-vacio" style="text-align:left;margin-top:0;">Las personas entran con su cuenta de Microsoft de Zubex. La primera vez quedan registradas <strong>sin rol</strong> y aparecen aquí como pendientes para que les asignes uno.</p>
       <div id="lista-usuarios"></div>
     </div>
+
+    <div class="zx-tarjeta">
+      <h2>Dados de alta, aún sin entrar <span id="c-altas" class="zx-contador">0</span></h2>
+      <p class="zx-fila-meta" style="margin-top:-6px;">Da de alta el correo de Zubex con su rol antes de que la persona inicie sesión: al entrar por primera vez con Microsoft ya tendrá el rol y su nombre asignados. Los correos aquí abajo todavía no han entrado.</p>
+      <form id="form-alta" class="zx-correo-alta" autocomplete="off">
+        <input type="text" id="alta-nombre" maxlength="120" placeholder="Nombre completo (opcional)" aria-label="Nombre completo" />
+        <input type="email" id="alta-correo" placeholder="nombre.apellido@zubex.com.mx" aria-label="Correo" required />
+        <select id="alta-rol" aria-label="Rol"></select>
+        <button type="submit" class="zx-btn zx-btn-sm">Dar de alta</button>
+      </form>
+      <div id="lista-altas"></div>
+    </div>
   </main>
 
   <footer class="zx-pie">Quejas de Clientes — Zubex</footer>

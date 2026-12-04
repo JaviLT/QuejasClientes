@@ -1,15 +1,17 @@
 import { supabase } from './supabase-client.js';
-import { exigirSesion, pintarEncabezado, escaparHtml, pareceCorreo } from './auth-guard.js';
+import { exigirSesion, pintarEncabezado, escaparHtml, pareceCorreo, confirmarAccion } from './auth-guard.js';
 
 let ETIQUETAS_ROL = { comercial: 'Comercial', calidad: 'Calidad', cedis: 'CEDIS', admin: 'Administrador' };
 
 let ROLES = ['comercial', 'calidad', 'cedis', 'admin'];
 let miId = null;
+const REGEX_CORREO = /^[^\s@<>"]+@zubex\.com\.mx$/;
 
 const sesion = await exigirSesion(['admin']);
 if (sesion) {
   pintarEncabezado(sesion.perfil, 'Usuarios');
   await cargarUsuarios();
+  await cargarAltas();
 }
 
 const mensaje = document.getElementById('zx-mensaje');
@@ -142,4 +144,75 @@ document.getElementById('lista-usuarios').addEventListener('click', async (e) =>
 document.getElementById('lista-usuarios').addEventListener('keydown', async (e) => {
   if (e.key === 'Enter' && e.target.matches('[data-input-nombre]')) { e.preventDefault(); await guardarNombre(e.target.closest('[data-id]')); }
   if (e.key === 'Escape' && e.target.matches('[data-input-nombre]')) await cargarUsuarios();
+});
+
+
+// ---------- Altas previas (correos_autorizados): personas dadas de alta que todavía no inician sesión ----------
+function opcionesRol(seleccionado) {
+  return ROLES.map((r) => `<option value="${escaparHtml(r)}"${r === seleccionado ? ' selected' : ''}>${escaparHtml(ETIQUETAS_ROL[r] || r)}</option>`).join('');
+}
+
+async function cargarAltas() {
+  const contenedor = document.getElementById('lista-altas');
+  document.getElementById('alta-rol').innerHTML = opcionesRol('comercial');
+  const { data, error } = await supabase
+    .from('correos_autorizados')
+    .select('correo, rol, nombre_completo, creado_en')
+    .is('usado_en', null)
+    .order('creado_en', { ascending: false });
+  if (error) { contenedor.innerHTML = `<p class="zx-vacio">${escaparHtml(error.message)}</p>`; return; }
+  document.getElementById('c-altas').textContent = data.length;
+  if (!data.length) { contenedor.innerHTML = '<p class="zx-vacio">No hay altas pendientes de entrar.</p>'; return; }
+  contenedor.innerHTML = data.map((a) => `
+    <div class="zx-fila zx-usuario-fila" data-correo-alta="${escaparHtml(a.correo)}">
+      <div class="zx-fila-info">
+        <span class="zx-fila-folio">${escaparHtml(a.correo)}</span>
+        <span class="zx-fila-meta">${a.nombre_completo ? escaparHtml(a.nombre_completo) + ' · ' : ''}alta del ${new Date(a.creado_en).toLocaleDateString('es-MX')}</span>
+      </div>
+      <div class="zx-usuario-controles">
+        <select data-accion="rol-alta" aria-label="Rol de ${escaparHtml(a.correo)}">${opcionesRol(a.rol)}</select>
+        <button type="button" class="zx-btn zx-btn-sm zx-btn-peligro" data-accion="quitar-alta">Quitar alta</button>
+      </div>
+    </div>`).join('');
+}
+
+document.getElementById('form-alta').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const correo = document.getElementById('alta-correo').value.trim().toLowerCase();
+  const nombre = document.getElementById('alta-nombre').value.trim().replace(/\s+/g, ' ');
+  const rol = document.getElementById('alta-rol').value;
+  if (!REGEX_CORREO.test(correo)) { mostrarMensaje('Escribe un correo completo de Zubex, por ejemplo nombre.apellido@zubex.com.mx.', false); return; }
+  if (nombre && pareceCorreo(nombre)) { mostrarMensaje('En nombre escribe el nombre de la persona, no su correo.', false); return; }
+  if (rol === 'admin' && !(await confirmarAccion(`${correo} tendrá acceso de Administrador: podrá ver y cambiar todo en la aplicación. ¿Confirmas el alta?`, { titulo: 'Alta como Administrador', textoConfirmar: 'Dar de alta' }))) return;
+  const { error } = await supabase.from('correos_autorizados').insert({ correo, rol, nombre_completo: nombre || null });
+  if (error) {
+    mostrarMensaje(/duplicate|unique|already/i.test(error.message) ? 'Ese correo ya está dado de alta.' : 'No se pudo dar de alta: ' + error.message, false);
+    return;
+  }
+  document.getElementById('alta-correo').value = '';
+  document.getElementById('alta-nombre').value = '';
+  mostrarMensaje(`Alta lista: ${correo} entrará como ${ETIQUETAS_ROL[rol] || rol}.`, true);
+  await cargarAltas();
+});
+
+document.getElementById('lista-altas').addEventListener('change', async (e) => {
+  const sel = e.target.closest('select[data-accion="rol-alta"]');
+  if (!sel) return;
+  const correo = sel.closest('[data-correo-alta]').dataset.correoAlta;
+  if (sel.value === 'admin' && !(await confirmarAccion(`${correo} tendrá acceso de Administrador. ¿Confirmas?`, { titulo: 'Rol Administrador', textoConfirmar: 'Confirmar' }))) { await cargarAltas(); return; }
+  const { data, error } = await supabase.from('correos_autorizados').update({ rol: sel.value }).eq('correo', correo).select('correo');
+  if (error || !data?.length) mostrarMensaje('No se pudo cambiar el rol: ' + (error?.message || 'sin permiso'), false);
+  else mostrarMensaje(`Rol de ${correo} actualizado a ${ETIQUETAS_ROL[sel.value] || sel.value}.`, true);
+  await cargarAltas();
+});
+
+document.getElementById('lista-altas').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-accion="quitar-alta"]');
+  if (!btn) return;
+  const correo = btn.closest('[data-correo-alta]').dataset.correoAlta;
+  if (!(await confirmarAccion(`¿Quitar el alta de ${correo}? Si inicia sesión después, entrará sin rol y tendrás que asignárselo.`, { titulo: 'Quitar alta', textoConfirmar: 'Quitar', peligro: true }))) return;
+  const { error } = await supabase.from('correos_autorizados').delete().eq('correo', correo);
+  if (error) mostrarMensaje('No se pudo quitar: ' + error.message, false);
+  else mostrarMensaje(`Se quitó el alta de ${correo}.`, true);
+  await cargarAltas();
 });

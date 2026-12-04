@@ -7,7 +7,6 @@ Front real (HTML/CSS/JS estático) conectado a Supabase, para registrar y dar se
 ```
 index.html              Redirige a login.html (se deja por si algo apunta a la raíz del sitio)
 login.html              Login con Microsoft (Entra ID)
-login-pruebas.html      Acceso de PRUEBAS con usuario local (comercial, calidad, cedis); sin enlace desde login.html, se abre escribiendo la dirección
 comercial.html           Quejas abiertas (todas, de la más nueva a la más antigua; filtros de cliente y estatus; línea 1: Q-### - Cliente - Estatus; línea 2: fecha + Ver detalles; a la derecha Descargar PDF)
 nueva-queja.html         Formulario de nueva queja (página propia, antes era un modal); el botón "Nueva queja" vive en la cápsula del encabezado
 graficas.html            Pantalla de Gráficas para todos los roles (hoy con DATOS DE EJEMPLO generados en pantalla; Chart.js local en assets/js/vendor/)
@@ -15,7 +14,9 @@ calidad.html             Bandejas de Calidad (esperando muestra, dictamen, revis
 cedis.html               Bandejas de CEDIS (espera de recolección con popup "Material recibido", envío a planta, nota de crédito recibida con un solo botón "NC recibida" que cierra la queja) + botón "Folio sin queja" (en la cápsula del encabezado, abre un pop up)
 admin.html               Solo Admin: quejas separadas en "Abiertas" y "Cerradas", con Ver detalles, Eliminar y tiempos por etapa desplegables
 tiempos.html             Redirige a admin.html (nombre anterior de esa pantalla; se deja por si hay enlaces viejos)
-usuarios.html            Solo Admin: crear usuarios nuevos + lista de usuarios existentes
+usuarios.html            Solo Admin: usuarios, roles y altas previas por correo
+correos.html             Solo Admin: quién recibe cada aviso por correo
+dictamen.html            Calidad: formato de dictamen (VEN-F-08) de una queja
 assets/img/logo-zx.png   Ícono de la marca (usado en el encabezado de cada pantalla y en el login)
 assets/css/estilos.css   Estilos compartidos (paleta de marca Zubex)
 assets/js/
@@ -176,8 +177,17 @@ Todo botón que dispara un cambio de etapa sobre una queja (aceptar, rechazar, m
 - **Gráficas con datos reales:** se quitaron los datos de ejemplo, el aviso y el generador. Lee `quejas` (con la persona que la levantó), `dictamenes` y `tempos` (de 1000 en 1000) y arma un objeto por queja con la misma forma de antes. Defecto = desviación del dictamen ("Sin dictamen" si todavía no hay; "Sin defecto indicado" si se dictaminó sin capturarlo). Etapa = estado actual (cerrada y rechazadas cuentan como "Cerrada"). El tiempo por etapa sale de `tempos` (etapas terminadas, días corridos). El año actual siempre aparece en el filtro aunque no haya quejas. Mismos filtros, clic en barras y números en barras.
 - **Base de datos:** solo la función nueva `recoleccion_eliminar`; el archivo `SQL-ronda22.sql` es esa migración, probada en Postgres 16 local (no autorizado para otros roles, rechaza folios con queja, registra en bitácora).
 
+## Ronda 23 (4 de diciembre de 2026) — v1.22.0
+
+- **Correos** (`correos.html` + `assets/js/correos.js`, solo Admin, menú Administración): por cada uno de los 9 avisos de la app el administrador agrega o quita los correos @zubex.com.mx que lo reciben (pueden ser personas que no entran a la app). Se guardan en `correo_destinatarios` (minúsculas, nombre opcional). Si un aviso no tiene a nadie configurado, `correo_encolar()` lo manda como antes a las personas activas del área; la pantalla muestra quiénes serían (`correo_areas_por_defecto()`). Incluye los últimos 15 avisos generados. Altas y bajas quedan en la Bitácora (módulo Notificaciones). Reemplaza la idea de llenar `contactos_notificacion`, que el envío nunca usó.
+- **Usuarios → Dados de alta, aún sin entrar:** lista `correos_autorizados` sin `usado_en`, formulario para dar de alta un correo @zubex.com.mx con rol (cualquier rol, también Administrador con confirmación) y nombre opcional, cambio de rol y "Quitar alta". Al entrar con Microsoft, `handle_new_user` le asigna el rol y el nombre.
+- **Dictamen en pantalla propia** (`dictamen.html` + `assets/js/dictamen.js`): "Iniciar dictamen" en Calidad abre la página con el resumen de la queja y el formato VEN-F-08 completo (ya no es un modal). **La desviación reportada es obligatoria** y debe ser un defecto del catálogo; la base de datos también lo exige (`queja_dictamen`). Si la queja ya no está en dictamen, la página lo avisa.
+- **Cuentas de prueba eliminadas:** se quitaron `login-pruebas.html` y su script; al cerrar sesión se va a `login.html`. La migración borra `cedis@/comercial@/calidad@zx-procesos.local`. Todo el acceso es con Microsoft (desviación D-04 resuelta).
+- **Base de datos:** migración `20261204120000_ronda23_dictamen_correos_limpieza.sql` (se entrega también como `SQL-ronda23.sql`), probada en Postgres 16 local: defecto obligatorio, configurados vs. respaldo por área, restricciones de correo, bitácora y borrado de las cuentas de prueba.
+- Pendiente del usuario: asignar el rol Gerente Comercial; enviar a TI `SOLICITUD-CORREO.md`/`DESVIACIONES.md`.
+
 ## Pendientes conocidos
 
 - Activar "Leaked Password Protection" en el dashboard de Supabase (Authentication → Providers) — no se puede hacer por SQL/migración.
-- Llenar `contactos_notificacion` con correos reales (Josué, Fili, Alex Ruiz, Axzel, etc.) antes de conectar el envío real de correo.
+- Capturar en la pantalla **Correos** quién recibe cada aviso antes de conectar el envío real de correo.
 - Conectar el envío real de avisos (Outlook/M365); hoy `correos_enviados` solo lleva el registro (`estado_envio = 'simulado'`).

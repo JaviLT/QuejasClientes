@@ -86,7 +86,7 @@ async function cargarRoles() {
         </span>
       </div>
       ${esAdmin
-        ? '<p class="zx-fila-meta" style="margin:10px 0 0;">Ve Administrador, Tiempos, Bitácora, Usuarios, Roles y las demás pantallas. No se puede modificar.</p>'
+        ? '<p class="zx-fila-meta" style="margin:10px 0 0;">Ve Administrador, Tiempos, Bitácora, Correos, Usuarios, Roles y las demás pantallas. No se puede modificar.</p>'
         : `<div class="zx-rol-pantallas">${casillas('r', r.pantallas)}</div>
            ${r.es_sistema ? '' : `<p class="zx-fila-meta" style="margin:0 0 4px;">Puede ejecutar acciones como:</p><div class="zx-rol-pantallas" style="margin-top:4px;">${casillasActua(r.actua_como || [])}</div>
            <p class="zx-fila-meta" style="margin:8px 0 4px;">Quejas que ve en Comercial y Quejas cerradas:</p><div class="zx-rol-pantallas" style="margin-top:4px;"><label><input type="checkbox" data-vetodas data-original="${r.ve_todas_quejas ? '1' : '0'}" ${r.ve_todas_quejas ? 'checked' : ''} /> Ve todas las quejas</label></div>`}
